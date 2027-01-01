@@ -1062,10 +1062,11 @@ async function serveFromOpfs(i) {
     let off = 0;
     while (off < file.size) {
       const buf = await file.slice(off, Math.min(off + SLICE, file.size)).arrayBuffer();
+      const len = buf.byteLength;              /* 先记长度：postMessage 转移之后这块内存就归 SW 了，byteLength 会变 0 */
       await swWait(st);
       swPush(st, buf);
-      off += buf.byteLength;
-      window.__serve.off = off; window.__serve.inflight = st.inflight; window.__serve.pushes++;
+      off += len;
+      if (window.__serve) { window.__serve.off = off; window.__serve.inflight = st.inflight; window.__serve.pushes++; }
     }
     swFinish(st);
     return true;
@@ -1110,8 +1111,9 @@ function onChunk(buf) {
         m.delete(RX.next[fi2]);
         RX.next[fi2]++;
         await swWait(st);
+        const len = b.byteLength;      /* 先记长度：转交后这块内存归 SW，byteLength 变 0 */
         swPush(st, b.buffer);
-        RX.streamDone[fi2] = (RX.streamDone[fi2] || 0) + b.byteLength;
+        RX.streamDone[fi2] = (RX.streamDone[fi2] || 0) + len;
       }
       if (RX.streamDone[fi2] >= (f.size || 0)) swFinish(st);
       /* 每个文件的块全部按序吐完，才算真的传完 */
