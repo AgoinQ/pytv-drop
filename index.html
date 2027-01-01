@@ -1055,6 +1055,8 @@ async function serveFromOpfs(i) {
     const fh = await dir.getFileHandle(nm);
     const file = await fh.getFile();
     const st = swOpen(f.name || nm, file.size || f.size || 0);
+    window.__serve = { i, size: file.size, off: 0, inflight: 0, pushes: 0, oks: 0 };
+    st.port.addEventListener('message', () => { window.__serve.oks++; });
     const SLICE = 4 << 20;
     let off = 0;
     while (off < file.size) {
@@ -1062,6 +1064,7 @@ async function serveFromOpfs(i) {
       await swWait(st);
       swPush(st, buf);
       off += buf.byteLength;
+      window.__serve.off = off; window.__serve.inflight = st.inflight; window.__serve.pushes++;
     }
     swFinish(st);
     return true;
