@@ -2357,6 +2357,9 @@ async function sharePair(ws) {
   };
   TX.ctl.onmessage = e => onShareCtl(String(e.data));
 
+  /* 新一轮必须用全新的邀请：不清干净的话，每带完一个人链接里就多塞一份 offer，
+     第三个人拿到的会是一条两千多字、必然被聊天软件截断的废链接。 */
+  if (ws.out && ws.out.length) ws.out.length = 0;
   const offer = await pc.createOffer();
   await pc.setLocalDescription(offer);
   await waitGathering(pc, GATHER_MS);
@@ -2389,12 +2392,10 @@ async function refreshOfflineLink() {
 
   const pack = await packMsgs(ws.out);
   const keyPart = GH.token ? '&k=' + GH.token : '';
-  /* 邀请永远塞进链接里（一次约 800 字，微信发得出去）：
-     对方手机就算读信箱很慢或读不到，也已经握有完整邀请，只需要写一次回来。
-     信箱通的时候再附上 j=，这样他连读都不用读。 */
+  /* 信箱通了就用短链（约 100 字，微信/QQ 里不会被截断、也不会被当成垃圾链接）；
+     只有信箱没建起来时，才把完整邀请塞进链接里兜底（长链接约 900 字，要单独发）。 */
   const url = location.origin + location.pathname + '#r=' + SHARE.sid
-    + '&o=' + pack
-    + (kvPart ? kvPart + keyPart : keyPart);
+    + (kvPart ? kvPart + keyPart : '&o=' + pack + keyPart);
   SHARE.link = url;
   if (box) box.value = keyPart ? url.replace(/&k=[^&]+/, '&k=••••••••••••') : url;
   SHARE.linkReady = true;
@@ -2554,7 +2555,9 @@ async function guestSeedLink(ws) {
       await showGuestEcho();
     }
   } catch (e) {
-    $('#guestFrom').textContent = '自动连接失败，把你页面上的回执发回给对方即可。';
+    /* 把真实原因带出来，别只丢一句"失败"——下次一眼就知道是网络还是密钥 */
+    const why = (GUEST.kvErr || (e && e.message) || '').slice(0, 60);
+    $('#guestFrom').textContent = '自动连接失败' + (why ? '（' + why + '）' : '') + '，把页面上的回执发回给对方即可。';
     await showGuestEcho();
   }
 }
