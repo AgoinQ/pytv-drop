@@ -1622,11 +1622,12 @@ async function kvGet(sid) {
   try {
     const q = '?ref=' + encodeURIComponent(GH.branch || 'main') + '&t=' + Date.now();
     const r = await ghReq(ghPath(sid) + q);
-    if (!r || !r.content) return null;
+    if (!r || !r.content) { (window.__ke = window.__ke || []).push('nocontent:' + JSON.stringify(r || null).slice(0, 140)); return null; }
     const raw = b64d(String(r.content).replace(/\s+/g, ''));
     return { data: JSON.parse(new TextDecoder().decode(raw)), sha: r.sha };
   } catch (e) {
     SHARE.kvGetErr = (e && e.message) || String(e);
+    (window.__ke = window.__ke || []).push('err:' + SHARE.kvGetErr);
     return null;
   }
 }
