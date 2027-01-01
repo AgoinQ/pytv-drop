@@ -1690,10 +1690,11 @@ function stopKv() {
 }
 
 /* 访客：只读同一封信箱，读不到的就不动 */
-async function kvDriveGuest(ws, id) {
+async function kvDriveGuest(ws, id, readA) {
   let sha = '';
   let pushed = '';
   let pulled = '';
+  let pullA = readA !== false;
   const tick = async () => {
     try {
       if (typeof RX !== 'undefined' && RX.gotBytes > 0) { stopKvGuest(); return; }
@@ -1701,9 +1702,9 @@ async function kvDriveGuest(ws, id) {
       if (!cur) return;
       sha = cur.sha;
       const data = Object.assign({}, cur.data || {});
-      if (data.a && data.a !== pulled) {
+      if (pullA && data.a && data.a !== pulled) {
         pulled = data.a;
-        try { for (const s of await unpackMsgs(data.a)) ws.inject(s); } catch (e) {}
+        try { for (const s of await unpackMsgs(data.a)) ws.inject(s); if (ws.out.length) pullA = false; } catch (e) {}
       }
       const pack = ws.out.length ? await packMsgs(ws.out) : '';
       if (pack && pack !== pushed) { data.b = pack; pushed = pack; sha = await kvPut(id, sha, data); }
@@ -2400,19 +2401,23 @@ async function guestEnter(sid) {
       const o = q.get('o');
       if (jid || o) {
         GUEST.kvId = jid || '';
+        let oOk = false;
         if (o) {
           /* 链接里自带邀请，先把本地这一半走完，回执一定能生成 */
           try {
             const arr = await unpackMsgs(o);
             for (const s of arr) ws.inject(s);
+            oOk = arr.length > 0;
           } catch (e) {
+            window.__g1 = 'unpack:' + (e && e.message);
             $('#guestFrom').textContent = '邀请码不完整，让对方重新复制一次链接。';
           }
         }
         if (jid) {
           $('#guestFrom').textContent = '已进入房间，正在建立直连…';
           try {
-            await kvDriveGuest(ws, jid);
+            /* 链接里的邀请能用，就只把回执推上去；用不了才从信箱取对方那一半 */
+            await kvDriveGuest(ws, jid, !oOk);
           } catch (e) {
             $('#guestFrom').textContent = '自动连接失败，把你页面上的回执发回给对方即可。';
           }
