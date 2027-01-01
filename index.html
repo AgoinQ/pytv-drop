@@ -2585,6 +2585,9 @@ function guestReconnect() {
   if (!GUEST.on) return;
   if (GUEST.reTimer) return;
   shareLog('reconnect:arm');
+  /* 排在后头的人也要有耐心：对方可能正带着别人，别试几次就撂挑子。
+     越试越慢，最多 12 秒一次，页面开着就一直等。 */
+  const gap = 2500 + Math.min((GUEST.tries || 0) * 800, 9500);
   GUEST.reTimer = setTimeout(async () => {
     GUEST.reTimer = 0;
     try {
@@ -2605,9 +2608,9 @@ function guestReconnect() {
       setPill('正在重新连上…', false);
     } catch (e) {
       shareLog('reconnect:fail');
-      if (GUEST.tries < 30) guestReconnect();
+      guestReconnect();
     }
-  }, 2500);
+  }, gap);
 }
 
 /* 用轮询盯链路状态，比事件更可靠（close() 不一定派发 connectionstatechange） */
