@@ -1,0 +1,2840 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<title>飞天披萨 · 点对点直传</title>
+<style>
+:root{
+  --bg:#0e1014; --panel:#151a23; --panel2:#1b2130; --line:#242c3d;
+  --txt:#e8edf7; --dim:#8794ab; --dim2:#5f6b80;
+  --acc:#ff8a3d; --acc2:#ffb571; --ok:#3ddc97; --warn:#ffcf5c; --err:#ff5f6d;
+  --mono:ui-monospace,"Cascadia Mono","SF Mono",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{
+  background:radial-gradient(1100px 560px at 18% -12%,#202737 0%,transparent 62%),var(--bg);
+  color:var(--txt); font:15px/1.55 -apple-system,"Segoe UI",system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased; padding:28px 18px 60px;
+}
+.wrap{max-width:860px;margin:0 auto}
+header{display:flex;align-items:center;gap:12px;margin-bottom:26px}
+.logo{width:34px;height:34px;flex:0 0 auto}
+.brand{font-weight:700;letter-spacing:.3px}
+.brand small{display:block;font-weight:400;font-size:11.5px;color:var(--dim2);letter-spacing:1.6px;text-transform:uppercase}
+.pill{margin-left:auto;font:12px/1 var(--mono);padding:6px 10px;border-radius:999px;border:1px solid var(--line);color:var(--dim);background:#12161e}
+.pill.on{color:var(--ok);border-color:#204a3a;background:#0f1c17}
+.screen{display:none;animation:fade .18s ease}
+.screen.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+h1{font-size:34px;line-height:1.15;margin:10px 0 8px;letter-spacing:-.6px}
+h1 em{font-style:normal;color:var(--acc)}
+.sub{color:var(--dim);margin:0 0 26px}
+.picks{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:620px){.picks{grid-template-columns:1fr}}
+.pick{
+  text-align:left;cursor:pointer;padding:22px 20px;border-radius:16px;
+  background:linear-gradient(180deg,var(--panel2),var(--panel));
+  border:1px solid var(--line);color:var(--txt);font:inherit;transition:.16s;
+}
+.pick:hover{border-color:#33405a;transform:translateY(-2px)}
+.pick b{display:block;font-size:19px;margin-bottom:4px}
+.pick span{color:var(--dim);font-size:13px}
+.pick .k{display:inline-block;margin-top:14px;font:12px var(--mono);color:var(--acc2);border:1px solid #3a2a1c;background:#1d1710;padding:2px 8px;border-radius:6px}
+
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:16px}
+.card h3{margin:0 0 12px;font-size:15px;font-weight:600;color:var(--dim);letter-spacing:.4px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button.b{
+  font:inherit;cursor:pointer;border-radius:10px;padding:10px 18px;border:1px solid transparent;
+  background:var(--acc);color:#1a1204;font-weight:600;transition:.15s;
+}
+button.b:hover{background:var(--acc2)}
+button.b:disabled{opacity:.4;cursor:not-allowed}
+button.ghost{background:transparent;border:1px solid var(--line);color:var(--txt);font-weight:500}
+button.ghost:hover{border-color:#3a4560;background:#1a2030}
+button.danger{background:transparent;border:1px solid #4a2026;color:#ff8b95}
+button.danger:hover{background:#2a1216}
+textarea,input[type=text]{
+  width:100%;background:#0d1117;border:1px solid var(--line);border-radius:10px;color:var(--txt);
+  font:12.5px/1.5 var(--mono);padding:12px;resize:vertical;
+}
+textarea:focus,input:focus{outline:none;border-color:#3d4a66}
+.codebox{min-height:96px;word-break:break-all}
+.codebox.short{min-height:0;height:56px;font-size:20px;letter-spacing:.14em;text-align:center;padding-top:14px}
+.ip{background:#0c1016;border:1px solid var(--line);border-radius:10px;color:var(--fg);padding:12px 14px;font-size:15px;width:100%;outline:none}
+.ip:focus{border-color:var(--acc)}
+.gitem{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;margin-top:8px;background:#10141b;cursor:pointer}
+.gitem:hover{border-color:#3a4760}
+.gitem input{width:18px;height:18px;accent-color:var(--acc);flex:none}
+.gitem .gn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gitem .gs{color:var(--dim2);font-size:12.5px;flex:none}
+.hint{color:var(--dim2);font-size:12.5px;margin:8px 0 0}
+.drop{
+  border:1.5px dashed #2c3648;border-radius:14px;padding:34px 20px;text-align:center;
+  color:var(--dim);cursor:pointer;transition:.15s;background:#10141b;
+}
+.drop.hot{border-color:var(--acc);background:#1a1410;color:var(--acc2)}
+.files{list-style:none;margin:14px 0 0;padding:0}
+.files li{display:flex;gap:12px;align-items:center;padding:9px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:#11161d;font-size:13.5px}
+.files .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.files .sz{color:var(--dim);font:12px var(--mono)}
+.files .rm{cursor:pointer;color:var(--dim2);border:0;background:none;font-size:16px;line-height:1;padding:2px 4px}
+.files .rm:hover{color:var(--err)}
+
+.bar{height:8px;border-radius:99px;background:#0c1016;overflow:hidden;border:1px solid #1d2534}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#c9631f,#ffa457);transition:width .18s linear}
+.big{font:600 30px/1.1 var(--mono);letter-spacing:-1px}
+.big small{font-size:13px;color:var(--dim);font-weight:400;letter-spacing:0}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+@media(max-width:620px){.grid4{grid-template-columns:repeat(2,1fr)}}
+.kv{background:#11161d;border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+.kv .k{font-size:11px;color:var(--dim2);letter-spacing:.5px}
+.kv .v{font:13px var(--mono);color:var(--txt);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mono{font-family:var(--mono)}
+pre.mono{font-size:12px;line-height:1.6;color:var(--dim);background:#0c1016;border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;margin:10px 0 0;white-space:pre-wrap;max-height:520px}
+.tag{display:inline-block;font:11px var(--mono);padding:2px 7px;border-radius:5px;border:1px solid var(--line);color:var(--dim)}
+.tag.ok{color:var(--ok);border-color:#204a3a;background:#0f1c17}
+.tag.bad{color:var(--err);border-color:#4a2026;background:#1a0f12}
+.back{margin-bottom:16px}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0}
+.steps > li{counter-increment:s;position:relative;padding-left:30px;margin-bottom:16px}
+.steps > li::before{content:counter(s);position:absolute;left:0;top:1px;width:20px;height:20px;border-radius:50%;background:#1d2534;color:var(--dim);font:11px/20px var(--mono);text-align:center}
+.foot{margin-top:34px;color:var(--dim2);font-size:12px;text-align:center}
+a{color:var(--acc2)}
+.warnbox{border-color:#4a3a1a;background:#1a160e;color:var(--warn)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <svg class="logo" viewBox="0 0 48 48" fill="none">
+    <path d="M24 3c11.6 0 21 9.4 21 21S35.6 45 24 45 3 35.6 3 24 12.4 3 24 3Z" fill="#ff8a3d" opacity=".16"/>
+    <path d="M24 6.5c9.7 0 17.5 7.8 17.5 17.5S33.7 41.5 24 41.5 6.5 33.7 6.5 24 14.3 6.5 24 6.5Z" stroke="#ff8a3d" stroke-width="2"/>
+    <circle cx="18" cy="19" r="2.6" fill="#ff8a3d"/><circle cx="30" cy="17" r="2.2" fill="#ff8a3d"/>
+    <circle cx="27" cy="29" r="2.6" fill="#ff8a3d"/><circle cx="17" cy="30" r="1.9" fill="#ffb571"/>
+    <path d="M24 41.5 24 6.5" stroke="#ff8a3d" stroke-width="1.2" opacity=".35" stroke-dasharray="2 3"/>
+  </svg>
+  <div class="brand">飞天披萨<small>pizza turbo</small></div>
+  <div class="pill" id="pill">未连接</div>
+</header>
+
+<!-- ============ 首页 ============ -->
+<section class="screen on" id="home">
+  <h1>文件直飞，<em>不过服务器</em>。</h1>
+  <p class="sub">两端浏览器优先点对点直连；直连不通自动走服务器内存中继，全程不落盘。速率只由带宽决定。</p>
+  <div class="row" style="margin:-12px 0 24px"><span class="tag" id="modeTag">网络模式探测中…</span></div>
+
+  <div class="picks">
+    <button class="pick" id="goSend"><b>发送</b><span>选文件 → 出一串连接码</span><span class="k">→ 发</span></button>
+    <button class="pick" id="goRecv"><b>接收</b><span>粘贴连接码 → 直接落盘</span><span class="k">→ 收</span></button>
+  </div>
+
+  <button class="pick" id="goShare" style="width:100%;margin-top:10px;text-align:left">
+    <b>挂机共享 · 一条链接一个密码</b>
+    <span>素材留在你机器上，对方自己进来挑要哪个，你页面开着就行</span>
+    <span class="k">→ 开</span>
+  </button>
+
+  <div class="card">
+    <h3>网络自检</h3>
+    <p class="hint" style="margin-top:0">逐个探测 STUN 服务器是否可用。file.pizza 默认只挂一个境外的 <span class="mono">stun.l.google.com</span>，国内不少网络会超时——这是很多 P2P 工具“连不上/很慢”的常见原因。</p>
+    <div class="row" style="margin-top:10px"><button class="ghost" id="runDiag">开始探测</button></div>
+    <pre class="mono" id="diagOut">等待探测…</pre>
+  </div>
+</section>
+
+<!-- ============ 发送 ============ -->
+<section class="screen" id="send">
+  <div class="back"><button class="ghost" data-go="home">← 返回</button></div>
+  <h1 style="font-size:26px">发送文件</h1>
+
+  <div class="card">
+    <ol class="steps">
+      <li>
+        <h3>选文件</h3>
+        <div class="drop" id="drop">点击选择文件，或把文件拖进来</div>
+        <input type="file" id="fileInput" multiple hidden />
+        <ul class="files" id="fileList"></ul>
+        <p class="hint" id="fileSum"></p>
+      </li>
+      <li id="sStep2">
+        <h3 id="sStep2Title">生成连接码，发给对方</h3>
+        <div class="row"><button class="b" id="mkOffer" disabled>生成连接码</button></div>
+        <textarea class="codebox" id="offerOut" readonly placeholder="生成后这里会出现一串代码，复制发给对方"></textarea>
+        <div class="row" style="margin-top:8px">
+          <button class="ghost" id="copyOffer" disabled>复制连接码</button>
+          <button class="ghost" id="copyLink" disabled>复制整条链接（对方点开就带上了）</button>
+        </div>
+      </li>
+      <li id="sStep3">
+        <h3>把对方回传的应答码粘进来</h3>
+        <textarea class="codebox" id="answerIn" placeholder="粘贴对方的应答码"></textarea>
+        <div class="row" style="margin-top:8px"><button class="b" id="useAnswer" disabled>连上，开始传</button></div>
+      </li>
+    </ol>
+  </div>
+
+  <div class="card" id="sendProg" style="display:none">
+    <h3>传输中</h3>
+    <div class="big" id="sRate">0.0 <small>MB/s</small></div>
+    <div class="bar" style="margin-top:10px"><i id="sBar"></i></div>
+    <p class="hint" id="sMeta">—</p>
+    <div class="grid4">
+      <div class="kv"><div class="k">已发送</div><div class="v" id="sSent">0 B</div></div>
+      <div class="kv"><div class="k">峰值</div><div class="v" id="sPeak">0 B/s</div></div>
+      <div class="kv"><div class="k">链路</div><div class="v" id="sPath">—</div></div>
+      <div class="kv"><div class="k">RTT</div><div class="v" id="sRtt">—</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 接收 ============ -->
+<section class="screen" id="recv">
+  <div class="back"><button class="ghost" data-go="home">← 返回</button></div>
+  <h1 style="font-size:26px">接收文件</h1>
+
+  <div class="card">
+    <ol class="steps">
+      <li id="rStep1">
+        <h3>先选保存位置（强烈建议）</h3>
+        <p class="hint" style="margin-top:0">选一个文件夹，文件边收边写盘，几十 GB 也不吃内存。</p>
+        <div class="row" style="margin-top:8px">
+          <button class="b" id="pickDir">选择文件夹</button>
+          <span class="tag" id="dirTag">未选择（将存内存）</span>
+        </div>
+      </li>
+      <li id="rStep2">
+        <h3>粘贴发送方的连接码</h3>
+        <textarea class="codebox" id="offerIn" placeholder="粘贴对方的连接码"></textarea>
+        <div class="row" style="margin-top:8px"><button class="b" id="mkAnswer" disabled>生成应答码</button></div>
+      </li>
+      <li id="rStep3">
+        <h3>把应答码回传，然后等文件</h3>
+        <textarea class="codebox" id="answerOut" readonly placeholder="生成后复制这串代码发回给对方"></textarea>
+        <div class="row" style="margin-top:8px"><button class="ghost" id="copyAnswer" disabled>复制</button></div>
+      </li>
+    </ol>
+    <p class="hint" id="rAuto" style="display:none"></p>
+  </div>
+
+  <div class="card" id="recvProg" style="display:none">
+    <h3>接收中</h3>
+    <div class="big" id="rRate">0.0 <small>MB/s</small></div>
+    <div class="bar" style="margin-top:10px"><i id="rBar"></i></div>
+    <p class="hint" id="rMeta">—</p>
+    <div class="grid4">
+      <div class="kv"><div class="k">已接收</div><div class="v" id="rGot">0 B</div></div>
+      <div class="kv"><div class="k">峰值</div><div class="v" id="rPeak">0 B/s</div></div>
+      <div class="kv"><div class="k">链路</div><div class="v" id="rPath">—</div></div>
+      <div class="kv"><div class="k">写入</div><div class="v" id="rMode">—</div></div>
+    </div>
+    <div id="rDone" style="margin-top:12px"></div>
+  </div>
+
+  <!-- 访客：密码进门 + 挑素材 -->
+  <div class="card" id="guestCard" style="display:none">
+    <h3 id="guestTitle">这堆素材要密码</h3>
+    <p class="hint" id="guestFrom" style="margin-top:0"></p>
+    <div class="row" id="guestLogin" style="margin-top:12px">
+      <input class="ip" id="guestPass" type="password" placeholder="输入对方给你的密码" style="max-width:300px" />
+      <button class="b" id="guestGo">进去</button>
+    </div>
+    <div id="guestList" style="margin-top:6px"></div>
+    <div id="guestEcho" style="display:none;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)">
+      <p class="hint" style="margin-top:0">把这个回执发给对方，他粘一下就能连上你。只需一次。</p>
+      <textarea class="codebox" id="guestPack" readonly style="min-height:70px"></textarea>
+      <div class="row" style="margin-top:8px"><button class="b" id="guestPackCopy">复制回执</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 挂机共享（发送方常驻） ============ -->
+<section class="screen" id="share">
+  <div class="back"><button class="ghost" data-go="home">← 返回</button></div>
+  <h1 style="font-size:26px">挂机共享</h1>
+  <p class="sub" style="font-size:14px">把素材放这里，给一条链接 + 一个密码。对方自己进来挑，你这边页面别关就行。</p>
+
+  <div class="card" id="shareLive" style="display:none">
+    <h3>共享中</h3>
+    <div class="row" style="margin-top:12px"><span class="tag" id="shareStat">正在上线…</span></div>
+    <p class="hint" style="margin-top:14px">把这条链接发给对方，他一直能用：</p>
+    <textarea class="codebox" id="shareLink" readonly style="min-height:64px"></textarea>
+    <div class="row" style="margin-top:8px">
+      <button class="ghost" id="copyShareLink">复制链接</button>
+      <button class="ghost" id="shareStop">停止共享</button>
+    </div>
+    <p class="hint" id="shareNote" style="margin-top:12px"></p>
+  </div>
+
+  <div class="card" id="offlineBox" style="display:none">
+    <h3>密钥（只需填一次）</h3>
+    <p class="hint" style="margin-top:0">填一次就存在你这台电脑上，以后不用再填；它会跟着分享链接走，对方打开就能自动连上，不会出现在网页源码里。</p>
+    <div class="row">
+      <input class="ip" id="shareKey" type="password" placeholder="粘贴仓库密钥" style="flex:1;min-width:0;max-width:none" />
+      <button class="ghost" id="shareKeySave">记住</button>
+    </div>
+    <p class="hint" id="shareKeyTip"></p>
+    <h3 style="margin-top:18px">把对方的回执粘回来</h3>
+    <p class="hint" style="margin-top:0">对方打开链接后会看到一段回执，他把那段发给你，你粘在这里点一下就连上了。</p>
+    <textarea class="codebox" id="offlinePaste" placeholder="粘贴对方发回来的回执" style="min-height:70px"></textarea>
+    <div class="row" style="margin-top:8px"><button class="b" id="offlineGo">连上他</button></div>
+  </div>
+
+  <div class="card">
+    <ol class="steps">
+      <li>
+        <h3>加入要分享的素材</h3>
+        <div class="drop" id="shareDrop">点击选择文件，或把文件拖进来</div>
+        <input type="file" id="shareInput" multiple hidden />
+        <ul class="files" id="shareList" style="max-height:32vh;overflow:auto"></ul>
+        <p class="hint" id="shareSum"></p>
+      </li>
+      <li>
+        <h3>定一个进门密码</h3>
+        <div class="row">
+          <input class="ip" id="sharePass" type="text" placeholder="自己定，再告诉对方" style="max-width:300px" />
+          <button class="b" id="shareStart" disabled>开始共享</button>
+        </div>
+        <p class="hint">同一个链接长期有效，你换素材、换密码都会立刻生效。</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<div class="foot" id="foot">同一份代码 · 优先直连 · 打不通自动中继 · 无限速、无流量计费</div>
+</div>
+
+<script>
+'use strict';
+
+/* ============================================================
+   配置
+   ============================================================ */
+const LEGACY_MODE = new URLSearchParams(location.search).get('p') === 'legacy';
+const BENCH       = new URLSearchParams(location.search).get('bench') === '1';
+/* ?force=relay：跳过 P2P 直接走服务器中继（调试/被防火墙掐死时手动兜底） */
+const FORCE_RELAY = new URLSearchParams(location.search).get('force') === 'relay';
+
+const PROFILE = LEGACY_MODE
+  ? { chunk: 16384, channels: 1, high: 8*1024*1024, low: 2*1024*1024, prefetch: 1, pauseProto: false }
+  : { chunk: 256*1024, channels: 3, high: 4*1024*1024, low: 512*1024, prefetch: 1, pauseProto: true };
+
+const PAUSE_AT  = 48*1024*1024;   // 接收端写队列超过此值 → 通知发送端暂停
+const RESUME_AT = 12*1024*1024;
+const GATHER_MS = BENCH ? 1500 : 3000;   // 等 ICE 收集完成的上限
+
+/* 国内可达 STUN 优先；TURN 留空，需要时在 ice.config.json 里加 */
+const DEFAULT_ICE = {
+  iceServers: [
+    { urls: ['stun:stun.qq.com:3478', 'stun:stun.chat.bilibili.com:3478'] },
+    { urls: ['stun:stun.miwifi.com:3478', 'stun:stun.hitv.com:3478'] },
+    { urls: ['stun:stun.cloudflare.com:3478'] },
+  ],
+  iceCandidatePoolSize: 2,
+};
+
+let ICE = DEFAULT_ICE;
+(async () => {
+  try {
+    const r = await fetch('ice.config.json', { cache: 'no-store' });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (j && Array.isArray(j.iceServers) && j.iceServers.length) {
+      ICE = { iceServers: j.iceServers, iceCandidatePoolSize: j.iceCandidatePoolSize ?? 2 };
+    }
+  } catch (e) { /* 离线打开时用默认值 */ }
+})();
+
+/* ============================================================
+   小工具
+   ============================================================ */
+const $ = (s, r = document) => r.querySelector(s);
+const fmtB = b => {
+  if (b < 1024) return b + ' B';
+  const u = ['KB','MB','GB','TB']; let i = -1;
+  do { b /= 1024; i++; } while (b >= 1024 && i < 3);
+  return b.toFixed(b < 10 ? 2 : 1) + ' ' + u[i];
+};
+const fmtR = bps => fmtB(bps) + '/s';
+const b64u = bytes => {
+  let s = '';
+  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+};
+const unb64u = str => {
+  const t = str.replace(/-/g,'+').replace(/_/g,'/');
+  const pad = t.length % 4 ? '='.repeat(4 - t.length % 4) : '';
+  const bin = atob(t + pad);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+};
+
+async function packCode(tag, sdp) {
+  const raw = new TextEncoder().encode(sdp);
+  const cs = new CompressionStream('deflate-raw');
+  const buf = await new Response(new Blob([raw]).stream().pipeThrough(cs)).arrayBuffer();
+  return tag + '.' + b64u(new Uint8Array(buf));
+}
+async function unpackCode(code) {
+  const s = (code || '').trim().replace(/\s+/g, '');
+  const i = s.indexOf('.');
+  if (i < 0) throw new Error('连接码格式不对');
+  const tag = s.slice(0, i), body = s.slice(i + 1);
+  const ds = new DecompressionStream('deflate-raw');
+  const buf = await new Response(new Blob([unb64u(body)]).stream().pipeThrough(ds)).arrayBuffer();
+  return { tag, sdp: new TextDecoder().decode(buf) };
+}
+
+function splitName(name, n) {
+  const dot = name.lastIndexOf('.');
+  const [b, e] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
+  return `${b} (${n})${e}`;
+}
+
+/* ============================================================
+   导航
+   ============================================================ */
+const pill = $('#pill');
+function screen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => screen(b.dataset.go));
+$('#goSend').onclick = () => screen('send');
+$('#goRecv').onclick = () => screen('recv');
+function setPill(text, on) {
+  pill.textContent = text;
+  pill.classList.toggle('on', !!on);
+}
+
+/* ============================================================
+   发送端
+   ============================================================ */
+const TX = {
+  files: [], pc: null, ctl: null, chans: [],
+  list: [], selIdx: [], have: null, pendingSel: null, round: 0,
+  chunk: PROFILE.chunk, totalChunks: 0, totalBytes: 0,
+  sentBytes: 0, nextIdx: 0,
+  paused: false, waiters: [], aborted: false,
+  startedAt: 0, peak: 0, lastT: 0, lastB: 0, timer: 0,
+  inited: false, pumping: false,
+};
+
+$('#drop').onclick = () => $('#fileInput').click();
+$('#fileInput').onchange = e => addFiles([...e.target.files]);
+['dragenter','dragover'].forEach(t => $('#drop').addEventListener(t, e => { e.preventDefault(); $('#drop').classList.add('hot'); }));
+['dragleave','drop'].forEach(t => $('#drop').addEventListener(t, e => { e.preventDefault(); $('#drop').classList.remove('hot'); }));
+$('#drop').addEventListener('drop', e => addFiles([...(e.dataTransfer?.files || [])]));
+
+function addFiles(list) {
+  if (!list.length) return;
+  for (const f of list) TX.files.push({ file: f, name: f.name, size: f.size, type: f.type || 'application/octet-stream' });
+  renderFiles();
+}
+function renderFiles() {
+  const ul = $('#fileList');
+  ul.innerHTML = '';
+  TX.files.forEach((f, i) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="nm"></span><span class="sz">${fmtB(f.size)}</span><button class="rm" title="移除">×</button>`;
+    li.querySelector('.nm').textContent = f.name;
+    li.querySelector('.rm').onclick = () => { TX.files.splice(i, 1); renderFiles(); };
+    ul.appendChild(li);
+  });
+  const total = TX.files.reduce((a, f) => a + f.size, 0);
+  $('#mkOffer').disabled = TX.files.length === 0;
+  $('#fileSum').textContent = TX.files.length ? `${TX.files.length} 个文件 · 共 ${fmtB(total)}` : '';
+}
+
+function buildPC() {
+  const pc = new RTCPeerConnection(ICE);
+  pc.addEventListener('connectionstatechange', () => {
+    const s = pc.connectionState;
+    if (s === 'connected') setPill('已直连', true);
+    else if (s === 'failed') setPill('连接失败', false);
+    else if (s === 'disconnected') setPill('链路抖动', false);
+    else setPill(s, false);
+  });
+  return pc;
+}
+
+/* 等待 ICE 收集完成（非 trickle，这样连接码可以整段复制） */
+function waitGathering(pc, ms = 4000) {
+  if (pc.iceGatheringState === 'complete') return Promise.resolve();
+  return new Promise(res => {
+    const t = setTimeout(() => { pc.removeEventListener('icegatheringstatechange', h); res(); }, ms);
+    function h() {
+      if (pc.iceGatheringState === 'complete') { clearTimeout(t); pc.removeEventListener('icegatheringstatechange', h); res(); }
+    }
+    pc.addEventListener('icegatheringstatechange', h);
+  });
+}
+
+async function makeOffer() {
+  const pc = buildPC();
+  TX.pc = pc;
+
+  TX.ctl = pc.createDataChannel('ctl', { ordered: true });
+  TX.chans = [];
+  for (let i = 0; i < PROFILE.channels; i++)
+    TX.chans.push(pc.createDataChannel('d' + i, { ordered: false }));
+
+  TX.ctl.onopen = () => { setPill('已直连', true); beginSend(); };
+  TX.ctl.onmessage = e => onCtl(String(e.data));
+
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  await waitGathering(pc, GATHER_MS);
+
+  $('#offerOut').value = await packCode('S1', pc.localDescription.sdp);
+  $('#copyOffer').disabled = false;
+  $('#copyLink').disabled = false;
+  $('#useAnswer').disabled = false;
+  setPill('等待应答码', false);
+  startStats();
+}
+
+function onCtl(msg) {
+  let m; try { m = JSON.parse(msg); } catch { return; }
+  if (m.k === 'ready') { startPumping(); }
+  else if (m.k === 'pause') { TX.paused = true; }
+  else if (m.k === 'res') { TX.paused = false; const w = TX.waiters; TX.waiters = []; w.forEach(f => f()); }
+  else if (m.k === 'finished') { finishSend(); }
+}
+
+function pickChunk() {
+  const maxMsg = Math.floor(TX.pc?.sctp?.maxMessageSize || PROFILE.chunk);
+  return Math.max(1024, Math.min(PROFILE.chunk, maxMsg - 16));
+}
+
+function layoutChunks(sels) {
+  /* 帧头 8 字节也算在一条消息里，所以分块上限要留出余量，否则 send() 直接抛 TypeError */
+  const per = pickChunk();
+  TX.chunk = per;
+
+  /* sels：只发其中若干个文件（按需拉取）。不传 = 全发 */
+  const all = TX.files;
+  const list = Array.isArray(sels) ? sels.map(i => all[i]).filter(Boolean) : all;
+  TX.list = list;
+  TX.selIdx = Array.isArray(sels) ? sels.slice() : all.map((_, i) => i);
+
+  let acc = 0, bytes = 0;
+  for (const f of list) {
+    f.chunkStart = acc;
+    f.chunkCount = Math.max(1, Math.ceil(f.size / per));
+    acc += f.chunkCount;
+    bytes += f.size;
+  }
+  TX.totalChunks = acc;
+  TX.totalBytes = bytes;
+}
+
+function beginSend() {
+  if (TX.inited) return;
+  TX.inited = true;
+  layoutChunks(TX.pendingSel);
+  TX.pendingSel = null;
+
+  $('#sendProg').style.display = '';
+  $('#sMeta').textContent =
+    `${TX.list.length} 个文件 · ${fmtB(TX.totalBytes)} · 分块 ${fmtB(TX.chunk)} · ${PROFILE.channels} 通道`;
+
+  sendCtl({
+    k: 'init',
+    files: TX.list.map(f => ({ name: f.name, size: f.size, type: f.type, chunkCount: f.chunkCount, chunkStart: f.chunkStart })),
+    chunk: TX.chunk, totalChunks: TX.totalChunks, totalBytes: TX.totalBytes,
+  });
+  tick();
+}
+
+/* 对方准备好（所选目录/内存缓冲就绪）后才真正开始灌数据 */
+function startPumping() {
+  if (TX.pumping) return;
+  TX.pumping = true;
+  TX.startedAt = performance.now();
+  TX.lastT = TX.startedAt;
+  TX.lastB = 0;
+  setPill('传输中', true);
+  waitAllOpen(TX.chans).then(() => {
+    if (TX.aborted) return;
+    TX.chans.forEach(dc => pump(dc));
+  });
+}
+
+function waitAllOpen(chans, ms = 6000) {
+  return Promise.all(chans.map(dc => new Promise(res => {
+    if (dc.readyState === 'open') return res();
+    const done = () => { clearTimeout(tid); dc.removeEventListener('open', done); res(); };
+    const tid = setTimeout(done, ms);
+    dc.addEventListener('open', done);
+  })));
+}
+
+function sendCtl(o) {
+  try { if (TX.ctl?.readyState === 'open') TX.ctl.send(JSON.stringify(o)); } catch (e) {}
+}
+
+function chunkPos(i) {
+  const list = TX.list || TX.files;
+  let lo = 0, hi = list.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (list[mid].chunkStart <= i) lo = mid; else hi = mid - 1;
+  }
+  return { fi: lo, ci: i - list[lo].chunkStart };
+}
+
+function waitLow(dc) {
+  if (dc.bufferedAmount <= PROFILE.low) return Promise.resolve();
+  return new Promise(res => {
+    dc.bufferedAmountLowThreshold = PROFILE.low;
+    let done = false;
+    const fin = () => { if (done) return; done = true; dc.removeEventListener('bufferedamountlow', fin); clearInterval(iv); res(); };
+    dc.addEventListener('bufferedamountlow', fin);
+    const iv = setInterval(() => { if (dc.bufferedAmount <= PROFILE.low || dc.readyState !== 'open') fin(); }, 50);
+  });
+}
+
+async function pump(dc) {
+  /* 每条通道自带"读盘下一块 + 发送当前块"的流水线：
+     先 claim 下一块的读盘，再 send 当前块，磁盘 I/O 与网络发送重叠 */
+  const claim = () => {
+    let i;
+    for (;;) {
+      i = TX.nextIdx++;
+      if (i >= TX.totalChunks) return null;
+      if (!TX.have || !TX.have.has(i)) break;    // 续传：对方已经收到的块直接跳过
+    }
+    const { fi, ci } = chunkPos(i);
+    const f = TX.list[fi];
+    const start = ci * TX.chunk;
+    const len = Math.min(TX.chunk, f.size - start);
+    return { fi, ci, len, p: f.file.slice(start, start + len).arrayBuffer() };
+  };
+
+  let next = null;
+  const round = TX.round;
+
+  while (!TX.aborted && TX.round === round) {
+    if (TX.paused) { await new Promise(r => TX.waiters.push(r)); continue; }
+    if (!next) { next = claim(); if (!next) break; }
+
+    if (dc.bufferedAmount > PROFILE.high) {
+      await waitLow(dc);
+      if (dc.readyState !== 'open' || TX.aborted || TX.round !== round) return;
+    }
+
+    const cur = next;
+    next = null;
+
+    let buf;
+    try { buf = await cur.p; } catch { return; }
+    if (dc.readyState !== 'open' || TX.aborted || TX.round !== round) return;
+
+    const ahead = claim();          // 与下面的 send 并行，把下一块先读进内存
+    const frame = new Uint8Array(8 + buf.byteLength);
+    const dv = new DataView(frame.buffer);
+    dv.setUint32(0, cur.fi);
+    dv.setUint32(4, cur.ci);
+    frame.set(new Uint8Array(buf), 8);
+
+    try { dc.send(frame); } catch (e) { if (BENCH) window.__err = 'send: ' + e.message; return; }
+    TX.sentBytes += buf.byteLength;
+    next = ahead;
+  }
+}
+
+function tick() {
+  clearInterval(TX.timer);
+  TX.timer = setInterval(() => {
+    const now = performance.now();
+    const dt = (now - TX.lastT) / 1000;
+    const db = TX.sentBytes - TX.lastB;
+    TX.lastT = now; TX.lastB = TX.sentBytes;
+    if (dt <= 0) return;
+    const rate = db / dt;
+    if (rate > TX.peak) TX.peak = rate;
+    $('#sRate').innerHTML = `${(rate / 1048576).toFixed(1)} <small>MB/s</small>`;
+    $('#sSent').textContent = fmtB(TX.sentBytes);
+    $('#sPeak').textContent = fmtR(TX.peak);
+    $('#sBar').style.width = Math.min(100, TX.sentBytes / TX.totalBytes * 100).toFixed(1) + '%';
+    $('#sMeta').textContent =
+      `${fmtB(TX.sentBytes)} / ${fmtB(TX.totalBytes)} · 分块 ${fmtB(TX.chunk)} · ${PROFILE.channels} 通道 · 暂停协议${PROFILE.pauseProto ? '开' : '关'}`;
+  }, 400);
+}
+
+async function finishSend() {
+  clearInterval(TX.timer);
+  const sec = (performance.now() - TX.startedAt) / 1000;
+  const avg = TX.sentBytes / sec;
+  $('#sRate').innerHTML = `${(avg / 1048576).toFixed(1)} <small>MB/s 平均</small>`;
+  $('#sBar').style.width = '100%';
+  $('#sMeta').textContent = `传送完成 · ${fmtB(TX.sentBytes)} / ${sec.toFixed(1)} 秒 · 峰值 ${fmtR(TX.peak)}`;
+  setPill('已完成', true);
+  if (BENCH) window.__benchTx = { bytes: TX.sentBytes, seconds: sec, avg, peak: TX.peak, chunk: TX.chunk, channels: PROFILE.channels };
+}
+
+$('#mkOffer').onclick = async () => {
+  $('#mkOffer').disabled = true;
+  try {
+    if (SRV.on) await serverOffer();
+    else await makeOffer();
+  } catch (e) { alert('生成失败：' + e.message); $('#mkOffer').disabled = false; }
+};
+$('#copyOffer').onclick = async () => { await copyText($('#offerOut').value); $('#copyOffer').textContent = '已复制'; setTimeout(() => $('#copyOffer').textContent = '复制连接码', 1200); };
+$('#copyLink').onclick = async () => {
+  const link = location.origin + location.pathname + location.search + '#s=' + encodeURIComponent($('#offerOut').value);
+  await copyText(link);
+  $('#copyLink').textContent = '已复制整条链接';
+  setTimeout(() => $('#copyLink').textContent = '复制整条链接（对方点开就带上了）', 1600);
+};
+$('#answerIn').oninput = e => { $('#useAnswer').disabled = !e.target.value.trim(); };
+$('#useAnswer').onclick = async () => {
+  try {
+    const { tag, sdp } = await unpackCode($('#answerIn').value);
+    if (tag !== 'A1') throw new Error('这是连接码不是应答码');
+    await TX.pc.setRemoteDescription({ type: 'answer', sdp });
+    setPill('握手中…', false);
+    $('#useAnswer').disabled = true;
+    $('#useAnswer').textContent = '已连接，等待对方就绪';
+  } catch (e) { alert('应答码无效：' + e.message); }
+};
+
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; }
+  catch { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); return true; }
+}
+
+/* ============================================================
+   接收端
+   ============================================================ */
+const RX = {
+  pc: null, ctl: null, dir: null,
+  files: [], writables: [], bufs: [], bits: [],
+  totalChunks: 0, chunk: 0, totalBytes: 0, gotChunks: 0, gotBytes: 0,
+  queue: [], busy: false, queued: 0, pausedSent: false,
+  startedAt: 0, peak: 0, lastT: 0, lastB: 0, timer: 0, mode: 'mem',
+  preload: null, resumeInit: false, reuseNames: false,
+};
+
+$('#pickDir').onclick = async () => {
+  if (!window.showDirectoryPicker) { alert('这个浏览器不支持直接写文件夹，会先存内存再下载。建议用 Chrome / Edge。'); return; }
+  try {
+    const dir = await showDirectoryPicker({ mode: 'readwrite' });
+    RX.dir = dir;
+    $('#dirTag').textContent = '已选：' + dir.name + '/';
+    $('#dirTag').className = 'tag ok';
+    try { const db = await idb(); await db.put('dir', dir, 'last'); } catch {}
+  } catch (e) { /* 用户取消 */ }
+};
+function idb() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('pizzaturbo', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => res(r.result.transaction('kv', 'readwrite').objectStore('kv'));
+    r.onerror = () => rej(r.error);
+  });
+}
+(async () => {
+  if (!window.showDirectoryPicker) return;
+  try {
+    const db = await idb();
+    const h = await new Promise(res => { const q = db.get('last'); q.onsuccess = () => res(q.result); q.onerror = () => res(null); });
+    if (h && h.queryPermission) {
+      const p = await h.queryPermission({ mode: 'readwrite' });
+      if (p === 'granted') { RX.dir = h; $('#dirTag').textContent = '沿用：' + h.name + '/'; $('#dirTag').className = 'tag ok'; }
+    }
+  } catch {}
+})();
+
+$('#offerIn').oninput = e => { $('#mkAnswer').disabled = !e.target.value.trim(); };
+$('#mkAnswer').onclick = async () => {
+  $('#mkAnswer').disabled = true;
+  const code = $('#offerIn').value.trim();
+  try {
+    if (code.startsWith('R1.')) await serverJoin(code.slice(3));
+    else await makeAnswer(code);
+  }
+  catch (e) { alert('连接码无效：' + e.message); $('#mkAnswer').disabled = false; }
+};
+$('#copyAnswer').onclick = async () => { await copyText($('#answerOut').value); $('#copyAnswer').textContent = '已复制'; setTimeout(() => $('#copyAnswer').textContent = '复制', 1200); };
+
+async function makeAnswer(codeStr) {
+  const { tag, sdp } = await unpackCode(codeStr);
+  if (tag !== 'S1') throw new Error('这是应答码不是连接码');
+  await answerFromSdp(sdp);
+  $('#answerOut').value = await packCode('A1', RX.pc.localDescription.sdp);
+  $('#copyAnswer').disabled = false;
+  setPill('等待对方确认', false);
+  startStats();
+}
+
+/* 服务器模式下直接拿 SDP 建应答，不用再走连接码 */
+async function answerFromSdp(sdp) {
+  const pc = buildPC();
+  RX.pc = pc;
+
+  pc.ondatachannel = e => {
+    const dc = e.channel;
+    if (dc.label === 'ctl') {
+      RX.ctl = dc;
+      /* 访客模式走另一套控制流：先验密码、再要清单、最后才要文件 */
+      if (SRV.mode === 'guest') {
+        dc.onopen = () => { if (GUEST.nonce && GUEST.pendingPass) guestAuth(); };
+        dc.onmessage = ev => onGuestCtl(String(ev.data));
+      } else {
+        dc.onmessage = ev => onRxCtl(String(ev.data));
+      }
+    }
+    else { dc.binaryType = 'arraybuffer'; dc.onmessage = ev => onChunk(ev.data); }
+  };
+
+  await pc.setRemoteDescription({ type: 'offer', sdp });
+  const ans = await pc.createAnswer();
+  await pc.setLocalDescription(ans);
+  await waitGathering(pc, GATHER_MS);
+  if (SRV.mode === 'guest') guestArmReconnect();
+  return pc.localDescription.sdp;
+}
+
+async function onRxCtl(msg) {
+  let m; try { m = JSON.parse(msg); } catch { return; }
+  if (m.k === 'init') {
+    /* 换轮之前先把上一轮收尾：队列写完 → close 提交（不 close 的话浏览器会把这段丢掉），
+       位图才算数，否则续传会以为"已经有了"，结果文件缺一大截 */
+    if (RX.mode === 'fsa') {
+      await flushWrites();
+      while (RX.committing) await new Promise(r => setTimeout(r, 20));
+      for (const w of RX.writables) { try { await w.close(); } catch {} }
+      saveBits();   // 此刻数据已真正落盘，位图才可信（在重置 RX.bits 之前保存）
+    }
+
+    /* 传输层切换（P2P → 中继）时 sender 会重发 init，已在接收状态就直接回 ready */
+    if (RX.mode && RX.totalChunks === m.totalChunks && !RX.resumeInit) {
+      /* sender 会从第 0 块重发，计数与内存缓冲一起归零，避免重复块扰乱完成判定 */
+      RX.gotChunks = 0; RX.gotBytes = 0;
+      if (RX.mode === 'mem') for (let i = 0; i < RX.bufs.length; i++) RX.bufs[i] = new Map();
+      sendRxCtl({ k: 'ready', mode: RX.mode });
+      return;
+    }
+    RX.resumeInit = false;
+
+    RX.totalChunks = m.totalChunks; RX.chunk = m.chunk;
+    RX.totalBytes = m.totalBytes; RX.files = m.files;
+    RX.gotChunks = 0; RX.gotBytes = 0;
+    RX.writables = []; RX.handles = []; RX.bufs = []; RX.queue = []; RX.queued = 0;
+    RX.pausedSent = false; RX.busy = false; RX.done = false; RX.finishing = false; RX.committing = false;
+    RX.bits = m.files.map(f => new Uint8Array(Math.max(1, (f.chunkCount || 1) / 8 | 0) + 1));
+
+    $('#recvProg').style.display = '';
+    $('#rMeta').textContent = m.files.map(f => f.name).join(' · ');
+
+    if (RX.dir) {
+      RX.mode = 'fsa';
+      for (const f of m.files) {
+        let name = f.name || 'file';
+        /* 续传时沿用已存在的同名文件，不再另起 (1) 副本 */
+        if (!RX.reuseNames) {
+          for (let n = 1; ; n++) {
+            try { await RX.dir.getFileHandle(name); name = splitName(f.name, n); }
+            catch { break; }
+          }
+        } else {
+          name = f.name || 'file';
+        }
+        const fh = await RX.dir.getFileHandle(name, { create: true });
+        RX.handles.push(fh);
+        RX.writables.push(await fh.createWritable({ keepExistingData: true }));
+        RX.bufs.push(null);
+      }
+      RX.reuseNames = false;
+    } else {
+      RX.mode = 'mem';
+      for (const f of m.files) { RX.writables.push(null); RX.bufs.push(new Map()); }
+    }
+    $('#rMode').textContent = RX.mode === 'fsa' ? '直写磁盘' : '先存内存';
+    RX.startedAt = performance.now(); RX.lastT = RX.startedAt;
+
+    /* 续传：把先前已经收到（并已落盘）的块计进进度，否则完成判定永远差一截 */
+    if (RX.preload) {
+      RX.gotChunks = RX.preload.n; RX.gotBytes = RX.preload.b;
+      if (RX.preload.bits) for (let i = 0; i < RX.preload.bits.length; i++) if (RX.preload.bits[i]) RX.bits[i] = RX.preload.bits[i];
+      RX.preload = null;
+    }
+
+    sendRxCtl({ k: 'ready', mode: RX.mode });
+    tickRx();
+  }
+  else if (m.k === 's2rdone') { /* 发送完成，等待写盘收尾 */ }
+}
+
+function sendRxCtl(o) { try { if (RX.ctl?.readyState === 'open') RX.ctl.send(JSON.stringify(o)); } catch (e) {} }
+
+/* 等写盘队列排空（换轮/重连前必做，不然未落盘的块会被当成"已收到"） */
+async function flushWrites() {
+  const t0 = performance.now();
+  while (RX.busy || RX.queue.length) {
+    if (performance.now() - t0 > 4000) break;
+    await new Promise(r => setTimeout(r, 10));
+  }
+}
+
+/* 定期把缓冲真正写到磁盘并留一份可信位图：
+   FSA 的写入只有 close 才保证落盘，不定时提交的话，页面一关/一崩就全丢。 */
+async function commitRound() {
+  if (RX.mode !== 'fsa' || RX.committing || RX.done || RX.finishing) return;
+  if (RX.busy || RX.queue.length || !RX.writables.length) return;
+  RX.committing = true;
+  try {
+    for (const w of RX.writables) { try { await w.close(); } catch {} }
+    saveBits();
+    RX.writables = [];
+    for (const h of RX.handles) {
+      RX.writables.push(await h.createWritable({ keepExistingData: true }));
+    }
+  } catch (e) {
+    window.__rxWriteErr = String((e && e.message) || e);
+  }
+  RX.committing = false;
+}
+
+/* 把"已经收到哪些块"记进 localStorage，断了能接着传 */
+function saveBits() {
+  if (RX.mode !== 'fsa' || !RX.bits.length) return;
+  const o = HAVE.all();
+  let dirty = false;
+  for (let i = 0; i < RX.files.length; i++) {
+    const f = RX.files[i], b = RX.bits[i];
+    if (!b) continue;
+    o[HAVE.key(f.name, f.size)] = { c: RX.chunk, b: b64u(b) };
+    dirty = true;
+  }
+  if (dirty) HAVE.save(o);
+}
+
+function onChunk(buf) {
+  const dv = new DataView(buf);
+  const fi = dv.getUint32(0);
+  const ci = dv.getUint32(4);
+  const data = new Uint8Array(buf, 8);
+
+  RX.gotChunks++;
+  RX.gotBytes += data.byteLength;
+  /* 位图只在"写盘成功"后才置位（见 drainWrites）：中断时没落盘的块必须重传，
+     否则续传会以为已经收到、结果文件缺一截 */
+
+  if (RX.mode === 'fsa') {
+    RX.queued += data.byteLength;
+    RX.queue.push([fi, ci, data]);
+    if (!RX.busy) drainWrites();
+    if (PROFILE.pauseProto && !RX.pausedSent && RX.queued > PAUSE_AT) { RX.pausedSent = true; sendRxCtl({ k: 'pause' }); }
+  } else {
+    const f = RX.files[fi];
+    RX.bufs[fi].set(ci, data);
+    if (RX.gotChunks >= RX.totalChunks) finalize();
+  }
+}
+
+async function drainWrites() {
+  RX.busy = true;
+  while (RX.queue.length) {
+    while (RX.committing) await new Promise(r => setTimeout(r, 20));
+    const [fi, ci, data] = RX.queue.shift();
+    RX.queued -= data.byteLength;
+    try {
+      await RX.writables[fi].write({ type: 'write', position: ci * RX.chunk, data });
+      /* 落盘成功才算"这个块有了"，断点续传的位图以此为准 */
+      if (RX.bits[fi] && ci < RX.bits[fi].length * 8) RX.bits[fi][ci >> 3] |= (1 << (ci & 7));
+      if (RX.retry && RX.retry[ci]) delete RX.retry[ci];
+    } catch (e) {
+      /* 写失败（比如刚好赶上提交重建）：回滚计数并重排队，不能当成已收到 */
+      window.__rxWriteErr = String((e && e.message) || e);
+      RX.retry = RX.retry || {};
+      const n = (RX.retry[ci] || 0) + 1;
+      RX.retry[ci] = n;
+      if (n <= 5) {
+        RX.gotChunks--; RX.gotBytes -= data.byteLength;
+        RX.queue.unshift([fi, ci, data]); RX.queued += data.byteLength;
+        await new Promise(r => setTimeout(r, 30 * n));
+      } else {
+        (RX.badBlocks = RX.badBlocks || new Set()).add(ci);
+      }
+    }
+    if (RX.pausedSent && RX.queued < RESUME_AT) { RX.pausedSent = false; sendRxCtl({ k: 'res' }); }
+    if (RX.gotChunks >= RX.totalChunks && RX.queue.length === 0) { await finalize(); }
+  }
+  RX.busy = false;
+}
+
+async function finalize() {
+  if (RX.finishing || RX.done) return;
+  RX.finishing = true;
+  clearInterval(RX.timer);
+  /* 先把所有写入落盘并 close，再宣布完成——顺序反了会让用户拿到半截文件 */
+  if (RX.mode === 'fsa') {
+    await flushWrites();
+    while (RX.committing) await new Promise(r => setTimeout(r, 20));
+    for (const w of RX.writables) { try { await w.close(); } catch {} }
+    RX.writables = []; RX.handles = [];
+  }
+  for (const f of RX.files) HAVE.drop(f.name, f.size);   // 这个文件收全了，进度记录可以删
+  RX.done = true;
+
+  if (RX.mode === 'fsa') {
+    const bad = RX.badBlocks ? RX.badBlocks.size : 0;
+    $('#rDone').innerHTML = `<span class="tag ok">已保存到 ${RX.dir ? RX.dir.name + '/' : '所选文件夹'}</span>`
+      + (bad ? `<span class="tag warn">其中 ${bad} 块写盘失败，请再拉一次补齐</span>` : '');
+  } else {
+    for (let i = 0; i < RX.files.length; i++) {
+      const ks = [...RX.bufs[i].keys()].sort((a, b) => a - b);
+      const parts = ks.map(k => RX.bufs[i].get(k));
+      const blob = new Blob(parts, { type: RX.files[i].type });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = RX.files[i].name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    }
+    $('#rDone').innerHTML = `<span class="tag ok">已下载（内存模式，大文件建议先选文件夹）</span>`;
+  }
+
+  const sec = (performance.now() - RX.startedAt) / 1000;
+  const avg = RX.gotBytes / sec;
+  $('#rRate').innerHTML = `${(avg / 1048576).toFixed(1)} <small>MB/s 平均</small>`;
+  $('#rBar').style.width = '100%';
+  $('#rMeta').textContent = `接收完成 · ${fmtB(RX.gotBytes)} / ${sec.toFixed(1)} 秒 · 峰值 ${fmtR(RX.peak)}`;
+  setPill('已完成', true);
+  sendRxCtl({ k: 'finished' });
+
+  if (BENCH) window.__benchRx = { bytes: RX.gotBytes, seconds: sec, avg, peak: RX.peak, chunk: RX.chunk, channels: PROFILE.channels, mode: RX.mode };
+}
+
+function tickRx() {
+  clearInterval(RX.timer);
+  RX.timer = setInterval(() => {
+    const now = performance.now();
+    if (RX.mode === 'fsa' && now - (RX.lastSave || 0) > 6000) { RX.lastSave = now; commitRound(); }
+    const dt = (now - RX.lastT) / 1000;
+    const db = RX.gotBytes - RX.lastB;
+    RX.lastT = now; RX.lastB = RX.gotBytes;
+    if (dt <= 0) return;
+    const rate = db / dt;
+    if (rate > RX.peak) RX.peak = rate;
+    $('#rRate').innerHTML = `${(rate / 1048576).toFixed(1)} <small>MB/s</small>`;
+    $('#rGot').textContent = fmtB(RX.gotBytes);
+    $('#rPeak').textContent = fmtR(RX.peak);
+    $('#rBar').style.width = Math.min(100, RX.gotBytes / RX.totalBytes * 100).toFixed(1) + '%';
+  }, 400);
+}
+
+/* ============================================================
+   链路信息（候选类型 / RTT / 估计带宽）
+   ============================================================ */
+function setPathLabel(v) {
+  for (const id of ['#sPath', '#rPath']) if ($(id)) $(id).textContent = v;
+}
+
+function startStats() {
+  if (SRV.relay) { setPathLabel('服务器中继'); return; }
+  const pc = TX.pc || RX.pc;
+  if (!pc) { setPathLabel('—'); return; }
+  const iv = setInterval(async () => {
+    if (pc.connectionState === 'closed' || pc.connectionState === 'failed') { clearInterval(iv); return; }
+    try {
+      const st = await pc.getStats();
+      let pair = null, local = null, remote = null;
+      st.forEach(r => {
+        if (r.type === 'candidate-pair' && r.state === 'succeeded' && (r.nominated || r.selected)) pair = r;
+        if (r.type === 'local-candidate') local = local || {};
+        if (r.type === 'remote-candidate') remote = remote || {};
+      });
+      if (!pair) st.forEach(r => { if (r.type === 'candidate-pair' && r.state === 'succeeded') pair = pair || r; });
+      if (!pair) return;
+      const lc = st.get(pair.localCandidateId), rc = st.get(pair.remoteCandidateId);
+      const type = (lc && lc.candidateType) || '?';
+      const label = type === 'relay' ? '中继 TURN' : type === 'srflx' ? 'P2P 穿透' : type === 'host' ? '局域网直连' : type;
+      const rtt = pair.currentRoundTripTime != null ? Math.round(pair.currentRoundTripTime * 1000) + ' ms' : '—';
+      for (const id of ['#sPath', '#rPath']) if ($(id)) $(id).textContent = label;
+      for (const id of ['#sRtt']) if ($(id)) $(id).textContent = rtt;
+      const bw = pair.availableOutgoingBitrate;
+      if (bw && $('#rMeta')) { /* 可选展示 */ }
+    } catch {}
+  }, 1200);
+}
+
+/* ============================================================
+   STUN 自检
+   ============================================================ */
+/* 拿一次 STUN 反射地址：返回 {address, port, family} */
+function probeSrflx(url, ms = 2500) {
+  return new Promise(resolve => {
+    let pc;
+    try { pc = new RTCPeerConnection({ iceServers: [{ urls: url }] }); }
+    catch { return resolve(null); }
+    pc.createDataChannel('x');
+    let got = null, done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      try { pc.close(); } catch {}
+      resolve(got);
+    };
+    setTimeout(finish, ms);
+    pc.onicecandidate = e => {
+      if (!e.candidate) return finish();
+      const c = e.candidate;
+      if (!got && (c.type === 'srflx' || c.type === 'prflx') && c.address) {
+        got = { address: c.address, port: c.port, family: c.address.includes(':') ? 'v6' : 'v4' };
+      }
+    };
+    pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') finish(); };
+    pc.setLocalDescription(pc.createOffer()).catch(() => {});
+  });
+}
+
+/* 一次 PeerConnection 对多个 STUN 收集反射地址，带上 relatedPort（本地端口） */
+function probeSrflxMulti(urls, ms = 3500) {
+  return new Promise(resolve => {
+    let pc;
+    try { pc = new RTCPeerConnection({ iceServers: urls.map(u => ({ urls: u })) }); }
+    catch { return resolve([]); }
+    pc.createDataChannel('x');
+    const out = [];
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      try { pc.close(); } catch {}
+      resolve(out);
+    };
+    setTimeout(finish, ms);
+    pc.onicecandidate = e => {
+      if (!e.candidate) return finish();
+      const c = e.candidate;
+      if ((c.type === 'srflx' || c.type === 'prflx') && c.address) {
+        out.push({
+          address: c.address, port: c.port, base: c.relatedPort || 0,
+          family: c.address.includes(':') ? 'v6' : 'v4',
+        });
+      }
+    };
+    pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') finish(); };
+    pc.setLocalDescription(pc.createOffer()).catch(() => {});
+  });
+}
+
+/* 公网 IPv6：能连上 v6-only 站点就说明有 */
+function hasIPv6(ms = 2500) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), ms);
+  return fetch('https://ipv6.icanhazip.com', { mode: 'no-cors', cache: 'no-store', signal: ctl.signal })
+    .then(() => true).catch(() => false).finally(() => clearTimeout(t));
+}
+
+$('#runDiag').onclick = async () => {
+  const out = $('#diagOut');
+  out.textContent = '探测中…\n';
+  const list = [
+    ['stun.qq.com', 'stun:stun.qq.com:3478'],
+    ['stun.chat.bilibili.com', 'stun:stun.chat.bilibili.com:3478'],
+    ['stun.miwifi.com', 'stun:stun.miwifi.com:3478'],
+    ['stun.hitv.com', 'stun:stun.hitv.com:3478'],
+    ['stun.cloudflare.com', 'stun:stun.cloudflare.com:3478'],
+    ['stun.l.google.com（file.pizza 默认）', 'stun:stun.l.google.com:19302'],
+  ];
+  const seen = new Map();
+  for (const [name, url] of list) {
+    const t0 = performance.now();
+    const r = await probeSrflx(url);
+    const ms = Math.round(performance.now() - t0);
+    if (r) seen.set(name, r);
+    out.textContent += `${name.padEnd(34, ' ')} ${r ? '✅ 映射到 ' + r.address + ':' + r.port : '❌ 无响应'}   ${ms}ms\n`;
+  }
+  out.textContent += '\n✅ = 能拿到公网映射地址（可做 P2P 穿透）；❌ = 该服务器在你这条网络上不可用。\n\n';
+
+  /* 打洞能力：浏览器不暴露能判定 NAT 类型的本地端口，所以只做如实陈述 */
+  out.textContent += '── 打洞能力 ──\n';
+  const multi = await probeSrflxMulti([
+    'stun:stun.miwifi.com:3478', 'stun:stun.hitv.com:3478',
+    'stun:stun.chat.bilibili.com:3478', 'stun:stun.cloudflare.com:3478',
+  ]);
+  const v4 = multi.filter(c => c.family === 'v4');
+  const ips = [...new Set(v4.map(c => c.address))];
+  if (ips.length) out.textContent += `IPv4 出口：${ips.join(' / ')}\n`;
+  if (ips.length > 1) out.textContent += '映射出多个公网地址（多出口线路），打洞成功率会偏低。\n';
+  out.textContent += '浏览器不暴露可判定 NAT 类型的本地端口，所以这里不做「锥形/对称」断言。\n';
+  out.textContent += '这不影响能不能传：先试直连，约 12 秒打不通就自动切服务器中继。\n';
+
+  /* IPv6 */
+  out.textContent += '\n── 公网 IPv6 ──\n';
+  const v6viaStun = [...seen.values()].find(x => x.family === 'v6');
+  const v6web = await hasIPv6();
+  if (v6viaStun) out.textContent += `有：STUN 反射地址就是 IPv6（${v6viaStun.address}）→ 双栈两端可直连。\n`;
+  else if (v6web) out.textContent += '有：能访问纯 IPv6 站点，但 STUN 没回 IPv6 映射，直连可能走 v4。\n';
+  else out.textContent += '没有：纯 IPv4 网络，穿透只能靠打洞或中继。\n';
+
+  /* 方案就绪度 */
+  out.textContent += '\n── 本机可用方案 ──\n';
+  out.textContent += `P2P 直连：${seen.size ? '有 STUN，会自动尝试' : '缺 STUN，会直接走中继'}\n`;
+  out.textContent += `服务器中继：${SRV.on ? '已就绪（跑 server.mjs 时 100% 能通）' : '未启用（本页是直接打开的静态文件）'}\n`;
+  out.textContent += `TURN 转发：${SRV.turn ? '已就绪（Cloudflare 凭证已签发）' : '未配置（server.mjs 加环境变量即可）'}\n`;
+};
+
+/* ============================================================
+   服务器模式：自动配对 + P2P 失败自动切 WebSocket 中继
+   ------------------------------------------------------------
+   有 server.mjs 就有这条路：连接码缩成 R1.xxxxxx，
+   握手全自动；P2P 打不通（对称 NAT）就自动改走服务器中继。
+   ============================================================ */
+const SRV = {
+  on: false, turn: false,
+  ws: null, room: null, role: null,
+  relay: false, offerSdp: null, fbTimer: 0, createdResolve: null,
+  answered: false,
+};
+
+const wsUrl = () => (location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host + '/ws';
+
+/* ============================================================
+   免费公共 MQTT 信令（默认通道）
+   ------------------------------------------------------------
+   为什么要有它：workers.dev / pages.dev 在国内被 DNS 污染，页面
+   打不开、信令也连不上。公共 MQTT（broker.emqx.io:8084）实测国内
+   可直连、免费、不用注册。它只转发几百字节的握手消息，文件数据
+   一个字节都不经过它。
+
+   隐私：topic 取 sha256(房间号) 前 20 位，从 topic 反推不出房间号；
+   载荷整段 AES-GCM 加密（密钥也由房间号派生），就算有人订阅 pt/#
+   也只能看到密文。
+   ============================================================ */
+const MQTT_URLS = ['wss://broker.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+const SIG_FORCE = new URLSearchParams(location.search).get('sig') || '';
+const useWsSignal = () => SIG_FORCE === 'ws' || (!SIG_FORCE && SRV.on);
+
+const mqEnc = new TextEncoder();
+function mqVarint(n) { const o = []; do { let b = n % 128; n = Math.floor(n / 128); if (n > 0) b |= 0x80; o.push(b); } while (n > 0); return o; }
+function mqStr(s) { const b = mqEnc.encode(s); return [b.length >> 8, b.length & 255, ...b]; }
+function mqPkt(type, body) { const b = body instanceof Uint8Array ? body : new Uint8Array(body); return new Uint8Array([type, ...mqVarint(b.length), ...b]); }
+const mqConnect = cid => mqPkt(0x10, [...mqStr('MQTT'), 4, 0x02, 0, 60, ...mqStr(cid)]);
+const mqSub = (pid, t) => mqPkt(0x82, [pid >> 8, pid & 255, ...mqStr(t), 0]);
+const mqPub = (t, p) => mqPkt(0x30, [...mqStr(t), ...(p instanceof Uint8Array ? p : mqEnc.encode(p))]);
+
+async function mqKeys(sid) {
+  const th = new Uint8Array(await crypto.subtle.digest('SHA-256', mqEnc.encode('pt-topic:' + sid)));
+  const topic = 'pt/' + [...th.slice(0, 10)].map(x => x.toString(16).padStart(2, '0')).join('');
+  const kh = await crypto.subtle.digest('SHA-256', mqEnc.encode('pt-key:' + sid));
+  const key = await crypto.subtle.importKey('raw', kh, 'AES-GCM', false, ['encrypt', 'decrypt']);
+  return { topic, key };
+}
+
+/* 接口刻意对齐 WebSocket：readyState / send / onmessage / onclose / onerror / close */
+class MqttLink {
+  constructor(sid, role) {
+    this.sid = sid; this.role = role;      // 'a' 发送方 / 'b' 访客
+    this.readyState = 0;
+    this.onmessage = null; this.onclose = null; this.onerror = null;
+    this.q = Promise.resolve(); this.rs = Promise.resolve();
+    this.ws = null; this.key = null; this.outTopic = ''; this.ping = 0; this.closed = false;
+    this.ackRes = null; this.subRes = null;
+  }
+
+  async connect() {
+    const { topic, key } = await mqKeys(this.sid);
+    this.key = key;
+    this.outTopic = topic + (this.role === 'a' ? '/a' : '/b');
+    const inTopic = topic + (this.role === 'a' ? '/b' : '/a');
+
+    let lastErr = null;
+    for (const url of MQTT_URLS) {
+      try { await this._try(url, inTopic); return; }
+      catch (e) { lastErr = e; try { this.ws && this.ws.close(); } catch {} }
+    }
+    throw lastErr || new Error('公共信令连不上');
+  }
+
+  _try(url, inTopic) {
+    return new Promise((res, rej) => {
+      let ws;
+      try { ws = new WebSocket(url, 'mqtt'); } catch { return rej(new Error('信令地址无效')); }
+      ws.binaryType = 'arraybuffer';
+      this.ws = ws;
+      let bad = false, done = false;
+      const finish = () => { if (!done) { done = true; res(); } };
+      const fail = why => {
+        if (bad) return;
+        bad = true; clearTimeout(t);
+        try { ws.close(); } catch {}
+        rej(new Error(why));
+      };
+      const t = setTimeout(() => fail('公共信令连接超时'), 9000);
+
+      this.ackRes = () => {
+        if (bad) return;
+        bad = true; clearTimeout(t);
+        this.readyState = 1;
+        try { ws.send(mqSub(1, inTopic)); } catch {}
+        this.subRes = () => { this._beating(); finish(); };
+        setTimeout(finish, 2500);   // 收不到 SUBACK 也照常用
+      };
+
+      ws.onopen = () => { try { ws.send(mqConnect('pt' + Math.random().toString(16).slice(2, 14))); } catch {} };
+      ws.onerror = () => fail('公共信令连不上');
+      ws.onclose = () => {
+        this.readyState = 3;
+        clearInterval(this.ping);
+        if (!done) fail('公共信令断开');
+        else if (!this.closed && this.onclose) this.onclose();
+      };
+      ws.onmessage = e => this._frame(e.data);
+    });
+  }
+
+  _beating() {
+    clearInterval(this.ping);
+    this.ping = setInterval(() => {
+      try { if (this.ws && this.ws.readyState === 1) this.ws.send(new Uint8Array([0xc0, 0x00])); } catch {}
+    }, 25000);
+  }
+
+  _frame(data) {
+    const u = new Uint8Array(data);
+    const type = u[0] & 0xf0;
+    if (type === 0x20) { this.ackRes && this.ackRes(); return; }
+    if (type === 0x90) { this.subRes && this.subRes(); return; }
+    if (type !== 0x30) return;
+    let i = 1, mul = 1, b;
+    do { b = u[i++]; mul *= 128; } while (b & 0x80);
+    const tl = (u[i] << 8) | u[i + 1]; i += 2 + tl;
+    this._dec(u.slice(i));
+  }
+
+  /* 解密串行执行：SDP / ICE 有先后顺序，不能乱 */
+  _dec(blob) {
+    this.rs = this.rs.then(async () => {
+      try {
+        const iv = blob.slice(0, 12), ct = blob.slice(12);
+        const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, this.key, ct);
+        this._dispatch(new TextDecoder().decode(new Uint8Array(pt)));
+      } catch {}
+    });
+  }
+
+  /* 解密之后的业务分派：公共发布订阅没有“创建房间”这回事，靠这里补 */
+  _dispatch(s) {
+    let m = null; try { m = JSON.parse(s); } catch {}
+    if (this.role === 'a' && m && m.t === 'join') {
+      this._emit({ t: 'paired', role: 'a' });          // 让发送方开始建链
+      this._publish({ t: 'paired', role: 'b' });       // 告诉访客
+      return;
+    }
+    if (this.onmessage) this.onmessage({ data: s });
+  }
+
+  _emit(o) {
+    const s = JSON.stringify(o);
+    setTimeout(() => { if (this.onmessage) this.onmessage({ data: s }); }, 0);
+  }
+  _publish(o) { this.send(JSON.stringify(o)); }
+
+  send(s) {
+    if (typeof s !== 'string') return;   // 公共 MQTT 只走握手消息，不承载文件分片
+    let m = null; try { m = JSON.parse(s); } catch {}
+    if (this.role === 'a' && m && m.t === 'create') {
+      /* 发送方自己就是房间：只要订阅着，房间就在线 */
+      this._emit({ t: 'created', room: this.sid });
+      return;
+    }
+    this.q = this.q.then(() => this._pub(s)).catch(() => {});
+  }
+
+  async _pub(s) {
+    const ws = this.ws;
+    if (this.closed || !ws || ws.readyState !== 1 || !this.key) return;
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, this.key, mqEnc.encode(s)));
+    const buf = new Uint8Array(12 + ct.length);
+    buf.set(iv, 0); buf.set(ct, 12);
+    ws.send(mqPub(this.outTopic, buf));
+  }
+
+  close() {
+    this.closed = true;
+    clearInterval(this.ping);
+    try { this.ws && this.ws.readyState === 1 && this.ws.send(new Uint8Array([0xe0, 0x00])); } catch {}
+    try { this.ws && this.ws.close(); } catch {}
+    this.readyState = 3;
+  }
+}
+
+/* ============ 免费公共 HTTP 信令（ntfy.sh 推送） ============
+   为什么还留一条：公共 MQTT 的 8084 端口在国内被 RST 打死（实测
+   broker.emqx.io:8084 三次全 ERROR、719ms 快速失败），而 ntfy 走
+   443 的 WSS，实测 800ms 内 OPEN。
+   载荷同样用房间号派生的 AES-GCM 密钥加密，先 deflate 压缩再加密，
+   超过 NTFY_MAX 自动切成带编号的小片（ntfy 单条上限 4096 字节，
+   超了会被它自动转成附件，正文就没了）。 */
+const NTFY_BASE = 'https://ntfy.sh';
+const NTFY_WS = 'wss://ntfy.sh';
+const NTFY_MAX = 3200;
+
+async function deflateRaw(u8) {
+  if (typeof CompressionStream !== 'function') return null;
+  const cs = new CompressionStream('deflate-raw');
+  const stream = new Blob([u8]).stream().pipeThrough(cs);
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function inflateRaw(u8) {
+  const ds = new DecompressionStream('deflate-raw');
+  const stream = new Blob([u8]).stream().pipeThrough(ds);
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+function b64e(u8) {
+  let s = '';
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function b64d(s) {
+  const bin = atob(s), u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return u;
+}
+
+class NtfyLink extends MqttLink {
+  async connect() {
+    const th = new Uint8Array(await crypto.subtle.digest('SHA-256', mqEnc.encode('pt-topic:' + this.sid)));
+    const hex = [...th.slice(0, 10)].map(x => x.toString(16).padStart(2, '0')).join('');
+    const base = 'pz' + hex;                       // ntfy 的 topic 只吃字母数字
+    this.outTopic = base + (this.role === 'a' ? 'a' : 'b');
+    this.inTopic = base + (this.role === 'a' ? 'b' : 'a');
+    const kh = await crypto.subtle.digest('SHA-256', mqEnc.encode('pt-key:' + this.sid));
+    this.key = await crypto.subtle.importKey('raw', kh, 'AES-GCM', false, ['encrypt', 'decrypt']);
+    await this._sub();
+  }
+
+  _sub() {
+    return new Promise((res, rej) => {
+      let ws;
+      try { ws = new WebSocket(NTFY_WS + '/' + this.inTopic + '/ws'); }
+      catch { return rej(new Error('信令地址无效')); }
+      this.ws = ws;
+      let done = false;
+      const t = setTimeout(() => {
+        if (!done) { done = true; try { ws.close(); } catch {} rej(new Error('免费信令连接超时')); }
+      }, 9000);
+      ws.onopen = () => { if (done) return; done = true; clearTimeout(t); this.readyState = 1; res(); };
+      ws.onerror = () => { if (done) return; done = true; clearTimeout(t); rej(new Error('免费信令连不上')); };
+      ws.onclose = () => { this.readyState = 3; if (!this.closed && this.onclose) this.onclose(); };
+      ws.onmessage = e => this._in(e.data);
+    });
+  }
+
+  _in(raw) {
+    let m; try { m = JSON.parse(raw); } catch { return; }
+    if (!m || m.event !== 'message' || typeof m.message !== 'string') return;
+    const body = m.message;
+    if (body[0] === '#') {
+      const p = body.slice(1).split('.');
+      const mid = p[0], i = +p[1], n = +p[2], part = p.slice(3).join('.');
+      const box = this._frag || (this._frag = {});
+      const g = box[mid] || (box[mid] = new Array(n).fill(null));
+      g[i] = part;
+      for (let k = 0; k < n; k++) if (g[k] === null) return;
+      delete box[mid];
+      let joined = '';
+      for (let k = 0; k < n; k++) joined += g[k];
+      this._open(b64d(joined));
+      return;
+    }
+    this._open(b64d(body));
+  }
+
+  _open(u8) {
+    this.rs = this.rs.then(async () => {
+      try {
+        const iv = u8.slice(0, 12), flag = u8[12], ct = u8.slice(13);
+        const pt = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, this.key, ct));
+        const out = flag === 1 ? await inflateRaw(pt) : pt;
+        this._dispatch(new TextDecoder().decode(out));
+      } catch {}
+    });
+  }
+
+  async _pub(s) {
+    if (this.closed || !this.key) return;
+    const raw = mqEnc.encode(s);
+    let comp = null;
+    try { comp = await deflateRaw(raw); } catch { comp = null; }
+    const flag = comp ? 1 : 0;
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, this.key, comp || raw));
+    const buf = new Uint8Array(12 + 1 + ct.length);
+    buf.set(iv, 0); buf[12] = flag; buf.set(ct, 13);
+    const b64 = b64e(buf);
+    const chunks = [];
+    if (b64.length <= NTFY_MAX) chunks.push(b64);
+    else {
+      const n = Math.ceil(b64.length / NTFY_MAX);
+      const mid = Math.random().toString(36).slice(2, 8);
+      for (let i = 0; i < n; i++) {
+        chunks.push('#' + mid + '.' + i + '.' + n + '.' + b64.slice(i * NTFY_MAX, (i + 1) * NTFY_MAX));
+      }
+    }
+    for (const c of chunks) await this._post(c);
+  }
+
+  async _post(body) {
+    for (let k = 0; k < 4; k++) {
+      try {
+        const r = await fetch(NTFY_BASE + '/' + this.outTopic, {
+          method: 'POST', body, headers: { 'Content-Type': 'text/plain' },
+        });
+        if (r.status === 200) return true;
+        if (r.status === 429) { await sleep(1500 * (k + 1)); continue; }   // 每分钟 60 条的限流
+        return false;
+      } catch { await sleep(600 * (k + 1)); }
+    }
+    return false;
+  }
+
+  _beating() { /* ntfy 的 WSS 自带 keepalive，不需要自己发 PING */ }
+
+  close() {
+    this.closed = true;
+    clearInterval(this.ping);
+    try { this.ws && this.ws.close(); } catch {}
+    this.readyState = 3;
+  }
+}
+
+/* ============ 离线握手：一条链接 + 一段回执，不依赖任何第三方 ============
+   逼出来的：国内实测 broker.emqx.io 的 8084 被 RST、8084/443 的公共
+   MQTT 全灭；ntfy 的 WSS 能收但浏览器 POST 被它自己 403 挡掉
+   （{"code":40399,"error":"blocked","origin":"ntlb"}），等于只能听不能说。
+   所以把「交换 SDP」这一步退回到人工接力：发送方把 offer 编进链接，
+   访客打开后把 answer 编成一段回执发回来。只此一次，全程手动两下，
+   之后密码门、挑素材、断点续传全在数据通道上自动跑。
+   好处是永不失效：不靠服务器、不靠公共 broker、不消耗任何配额。 */
+class OfflineLink {
+  constructor(sid, role) {
+    this.sid = sid; this.role = role;
+    this.readyState = 1;
+    this.onmessage = null; this.onclose = null; this.onerror = null;
+    this.out = [];      // 还没送出去的信令消息
+    this.closed = false;
+    this.offline = true;
+  }
+  async connect() { this.readyState = 1; }
+  send(s) {
+    if (typeof s !== 'string') return;
+    let m = null; try { m = JSON.parse(s); } catch {}
+    if (this.role === 'a' && m && m.t === 'create') {
+      /* 发送方没有“别人进来”这个事件可等，直接当成对方已在门口，开始建链 */
+      setTimeout(() => {
+        this._emit({ t: 'created', room: this.sid });
+        this._emit({ t: 'paired', role: 'a' });
+      }, 0);
+      return;
+    }
+    this.out.push(s);
+  }
+  _emit(o) { const s = JSON.stringify(o); setTimeout(() => { this.onmessage && this.onmessage({ data: s }); }, 0); }
+  inject(s) { this._emit(JSON.parse(s)); }     // 把对方回执里的消息灌进来
+  close() { this.closed = true; this.readyState = 3; if (this.onclose) this.onclose(); }
+}
+
+/* ============================================================
+   云信箱信令：两端各读写同一个 GitHub 仓库文件，自动交换 SDP
+   访客不需要回传任何东西，打开链接就能连
+   ============================================================ */
+const GH = {
+  token: '',
+  owner: 'AgoinQ',
+  repo: 'pytv-signal',
+  dir: 'signal',
+  branch: 'main',
+};
+const KV_MS = 15000;
+const KVDRIVE = { timer: null, id: null, ok: false, live: false };
+
+/* 密钥只放本机和分享链接里，绝不写在页面源码 —— 页面是公开的 */
+function pickKey() {
+  try {
+    const h = new URLSearchParams(String(location.hash || '').replace(/^#/, ''));
+    const k = h.get('k');
+    if (k && k.length > 20) { GH.token = k; try { localStorage.setItem('pizza.key', k); } catch {} return k; }
+  } catch {}
+  try {
+    const v = localStorage.getItem('pizza.key') || '';
+    if (v) GH.token = v;
+    return v;
+  } catch { return ''; }
+}
+function saveKey(v) {
+  v = String(v || '').trim();
+  GH.token = v;
+  try { v ? localStorage.setItem('pizza.key', v) : localStorage.removeItem('pizza.key'); } catch {}
+}
+
+function kvLog(s) { try { if (typeof shareLog === 'function') shareLog(s); } catch {} }
+
+function ghPath(sid) {
+  return '/repos/' + GH.owner + '/' + GH.repo + '/contents/' + GH.dir + '/' + sid + '.json';
+}
+
+async function ghReq(path, opt) {
+  const o = Object.assign({ cache: 'no-store' }, opt || {});
+  o.headers = Object.assign({
+    Authorization: 'Bearer ' + GH.token,
+    Accept: 'application/vnd.github+json',
+    'Content-Type': 'application/json',
+  }, (opt && opt.headers) || {});
+  const job = fetch('https://api.github.com' + path, o).then(async (r) => {
+    const txt = await r.text();
+    let j = null;
+    try { j = JSON.parse(txt); } catch (e) {}
+    if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + String((j && j.message) || '').slice(0, 40));
+    return j;
+  });
+  const guard = new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), KV_MS));
+  return await Promise.race([job, guard]);
+}
+
+/* 建信箱：文件已存在就复用（断线重连不换房间） */
+async function kvNew(sid, data) {
+  const p = ghPath(sid);
+  let existed = null;
+  try { existed = await ghReq(p + '?ref=' + encodeURIComponent(GH.branch || 'main') + '&t=' + Date.now()); } catch (e) {}
+  if (existed && existed.sha) return { id: sid, sha: existed.sha, existed: true };
+  const body = { message: 'open ' + sid, content: b64e(mqEnc.encode(JSON.stringify(data))) };
+  if (GH.branch) body.branch = GH.branch;
+  const r = await ghReq(p, { method: 'PUT', body: JSON.stringify(body) });
+  return { id: sid, sha: (r && r.content && r.content.sha) || '', existed: false };
+}
+
+/* 读文件：带时间戳破缓存，GitHub 的响应默认会被浏览器缓存 60 秒 */
+async function kvGet(sid) {
+  try {
+    const q = '?ref=' + encodeURIComponent(GH.branch || 'main') + '&t=' + Date.now();
+    const r = await ghReq(ghPath(sid) + q);
+    if (!r || !r.content) return null;
+    const raw = b64d(String(r.content).replace(/\s+/g, ''));
+    return { data: JSON.parse(new TextDecoder().decode(raw)), sha: r.sha };
+  } catch (e) {
+    SHARE.kvGetErr = (e && e.message) || String(e);
+    return null;
+  }
+}
+
+async function kvPut(sid, sha, data) {
+  let s = sha;
+  for (let i = 0; i < 3; i++) {
+    const body = { message: 'upd ' + sid, content: b64e(mqEnc.encode(JSON.stringify(data))) };
+    if (s) body.sha = s;
+    if (GH.branch) body.branch = GH.branch;
+    try {
+      const r = await ghReq(ghPath(sid), { method: 'PUT', body: JSON.stringify(body) });
+      return (r && r.content && r.content.sha) || s || '';
+    } catch (e) {
+      if (!/409|422/.test(String(e && e.message)) || i === 2) throw e;
+      const cur = await kvGet(sid);
+      if (!cur || !cur.sha) throw e;
+      s = cur.sha;
+      await new Promise(r => setTimeout(r, 120));
+    }
+  }
+}
+
+/* 预热：首次跨域要冷启动 DNS + TLS 握手，页面一开就先打一发 */
+try { fetch('https://api.github.com/zen', { cache: 'no-store' }).catch(() => {}); } catch (e) {}
+
+/* 发送方：建信箱 → 每 1.4 秒把自己的信令推上去、把对方的拉下来 */
+async function kvDriveHost(ws, sid) {
+  const room = await kvNew(sid, { a: '', b: '' });
+  if (!room || !room.id) throw new Error('信箱建立失败');
+  SHARE.kvId = room.id;
+  KVDRIVE.id = room.id;
+  KVDRIVE.ok = true;
+  let sha = room.sha;
+  let pushed = '';
+  let pulled = '';
+  const tick = async () => {
+    try {
+      if (typeof TX !== 'undefined' && TX.ctl && TX.ctl.readyState === 1) { stopKv(); return; }
+      const cur = await kvGet(sid);
+      if (!cur) return;
+      sha = cur.sha;
+      const data = Object.assign({}, cur.data || {});
+      let dirty = false;
+      const pack = ws.out.length ? await packMsgs(ws.out) : '';
+      if (pack && pack !== pushed) { data.a = pack; pushed = pack; dirty = true; }
+      if (data.b && data.b !== pulled) {
+        pulled = data.b;
+        try { for (const s of await unpackMsgs(data.b)) ws.inject(s); } catch (e) {}
+      }
+      if (dirty) sha = await kvPut(sid, sha, data);
+    } catch (e) {}
+  };
+  await tick();
+  KVDRIVE.timer = setInterval(tick, 1400);
+  setTimeout(stopKv, 60000);
+  return room.id;
+}
+function stopKv() {
+  if (KVDRIVE.timer) { clearInterval(KVDRIVE.timer); KVDRIVE.timer = null; }
+}
+
+/* 访客：只读同一封信箱，读不到的就不动 */
+async function kvDriveGuest(ws, id) {
+  let sha = '';
+  let pushed = '';
+  let pulled = '';
+  const tick = async () => {
+    try {
+      if (typeof RX !== 'undefined' && RX.gotBytes > 0) { stopKvGuest(); return; }
+      const cur = await kvGet(id);
+      if (!cur) return;
+      sha = cur.sha;
+      const data = Object.assign({}, cur.data || {});
+      if (data.a && data.a !== pulled) {
+        pulled = data.a;
+        try { for (const s of await unpackMsgs(data.a)) ws.inject(s); } catch (e) {}
+      }
+      const pack = ws.out.length ? await packMsgs(ws.out) : '';
+      if (pack && pack !== pushed) { data.b = pack; pushed = pack; sha = await kvPut(id, sha, data); }
+    } catch (e) {}
+  };
+  await tick();
+  GUEST.kvTimer = setInterval(tick, 1400);
+  setTimeout(stopKvGuest, 60000);
+}
+function stopKvGuest() {
+  if (GUEST.kvTimer) { clearInterval(GUEST.kvTimer); GUEST.kvTimer = null; }
+}
+
+function b64url(u8) {
+  return b64e(u8).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function unb64url(s) {
+  let t = s.replace(/-/g, '+').replace(/_/g, '/');
+  while (t.length % 4) t += '=';
+  return b64d(t);
+}
+async function packMsgs(arr) {
+  const raw = mqEnc.encode(JSON.stringify(arr));
+  let body = raw;
+  try { const c = await deflateRaw(raw); if (c && c.length < raw.length) body = c; } catch {}
+  return '1.' + b64url(body);
+}
+async function unpackMsgs(pack) {
+  const s = String(pack || '').trim().replace(/\s+/g, '');
+  const body = s.startsWith('1.') ? s.slice(2) : s;
+  let u8 = unb64url(body);
+  try { const inf = await inflateRaw(u8); if (inf && inf.length) u8 = inf; } catch {}
+  const arr = JSON.parse(new TextDecoder().decode(u8));
+  return Array.isArray(arr) ? arr : [];
+}
+
+/* 建一条信令：先试公共 MQTT（延迟低、无配额），失败就退到离线握手 */
+async function connectLink(sid, role, onmsg, onclose) {
+  const hasKv = /[#&]j=/.test(location.hash);
+  if (!hasKv && SIG_FORCE !== 'off' && SIG_FORCE !== 'kv' && SIG_FORCE !== 'ntfy') {
+    const m = new MqttLink(sid, role);
+    m.onmessage = onmsg || null; m.onclose = onclose || null;
+    try { await m.connect(); return m; }
+    catch (e) { shareLog && shareLog('mqtt失败:' + (e && e.message)); }
+  }
+  const o = new OfflineLink(sid, role);
+  o.onmessage = onmsg || null; o.onclose = onclose || null;
+  await o.connect();
+  return o;
+}
+
+async function initServer() {
+  const tag = $('#modeTag');
+  if (!/^https?:$/.test(location.protocol)) {
+    tag.textContent = '离线模式 · 用连接码手动握手';
+    tag.className = 'tag';
+    return;
+  }
+  try {
+    const r = await fetch('./api/info', { cache: 'no-store' });
+    if (!r.ok) throw 0;
+    const j = await r.json();
+    if (!j || !j.signal) throw 0;
+    SRV.on = true;
+    SRV.turn = !!j.turn;
+    tag.textContent = `自动配对已就绪${j.relay ? ' · 可中继兜底' : ''}${j.turn ? ' · TURN' : ''}`;
+    tag.className = 'tag ok';
+    if (j.turn) loadTurn();
+  } catch {
+    /* 没有同源自建后端（例如放在 GitHub Pages / Netlify 上）：改走免费公共信令 */
+    tag.textContent = '自动配对已就绪 · 走免费公共信令，无需服务器';
+    tag.className = 'tag ok';
+  }
+}
+
+async function loadTurn() {
+  try {
+    const r = await fetch('./api/turn', { cache: 'no-store' });
+    if (!r.ok) return;
+    const j = await r.json();
+    const list = Array.isArray(j) ? j : (j.iceServers || []);
+    if (!list.length) return;
+    ICE = {
+      iceServers: [...ICE.iceServers, ...list.map(x => ({ urls: x.urls, username: x.username, credential: x.credential }))],
+      iceCandidatePoolSize: 2,
+    };
+  } catch {}
+}
+
+async function wsOpen() {
+  if (SRV.ws && SRV.ws.readyState === 1) return SRV.ws;
+  if (!useWsSignal()) {
+    const link = await connectLink(SRV.room, SRV.role === 'a' ? 'a' : 'b', onWsMessage, () => { SRV.ws = null; });
+    SRV.ws = link;
+    return link;
+  }
+  return new Promise((res, rej) => {
+    let ws;
+    try { ws = new WebSocket(wsUrl()); } catch (e) { return rej(new Error('信令服务器地址无效')); }
+    ws.binaryType = 'arraybuffer';
+    const t = setTimeout(() => { try { ws.close(); } catch {} rej(new Error('信令服务器连接超时')); }, 8000);
+    ws.onopen = () => { clearTimeout(t); SRV.ws = ws; res(ws); };
+    ws.onerror = () => { clearTimeout(t); rej(new Error('信令服务器连不上')); };
+    ws.onmessage = onWsMessage;
+    ws.onclose = () => { SRV.ws = null; };
+  });
+}
+
+function onWsMessage(e) { routeWs(SRV, e.data); }
+
+/* ctx 抽象：真实场景只有 SRV 一个；压测时可以让两个端点各持一个 ctx */
+function routeWs(ctx, data) {
+  /* 二进制 = 中继过来的文件分片 */
+  if (typeof data !== 'string') {
+    if (ctx.relay && ctx.role === 'b') onChunk(data);
+    return;
+  }
+  let m; try { m = JSON.parse(data); } catch { return; }
+
+  switch (m.t) {
+    case 'created':
+      if (ctx.createdResolve) { ctx.createdResolve(m); ctx.createdResolve = null; }
+      break;
+    case 'paired':
+      ctx.role = m.role;
+      (ctx.paired || onPaired)();
+      break;
+    case 'sdp':
+      (ctx.sdp || onRemoteSdp)(m.sdp);
+      break;
+    case 'fallback':
+      if (!ctx.relay) { ctx.relay = true; (ctx.fallback || (() => switchToRelay(SRV.role === 'a')))(m); }
+      break;
+    case 'bye':
+      setPill('对方已离开', false);
+      clearTimeout(ctx.fbTimer);
+      break;
+    case 'error':
+      setPill(m.msg || '信令出错', false);
+      break;
+    default:
+      /* 没有 t 字段 = 传输层控制消息，走这条路说明已经在用中继 */
+      if (!ctx.relay) { ctx.relay = true; if (ctx !== SRV) (ctx.fallback || (() => {}))(m); else switchToRelay(SRV.role === 'a'); }
+      if (ctx.role === 'a') onCtl(data);
+      else onRxCtl(data);
+  }
+}
+
+async function serverOffer() {
+  const ws = await wsOpen();
+  const room = await new Promise((res, rej) => {
+    const tid = setTimeout(() => rej(new Error('建房间超时')), 8000);
+    SRV.createdResolve = m => { clearTimeout(tid); res(m.room); };
+    ws.send(JSON.stringify({ t: 'create' }));
+  });
+
+  SRV.room = room;
+  SRV.role = 'a';
+  /* 自动配对：不需要对方回传应答码，把第 3 步收掉，房间号也压成一行 */
+  $('#sStep3').style.display = 'none';
+  $('#sStep2Title').textContent = '6 位房间号，发给对方';
+  $('#offerOut').classList.add('short');
+  if (FORCE_RELAY) {
+    $('#offerOut').value = 'R1.' + room;
+    $('#copyOffer').disabled = false;
+    $('#copyLink').disabled = false;
+    setPill('等待对方加入（强制中继）', false);
+    return;
+  }
+  await makeOffer();                       // 复用已验证的 P2P 建链
+  SRV.offerSdp = TX.pc.localDescription.sdp;
+  $('#offerOut').value = 'R1.' + room;     // 只把房间号发出去，六个字符
+  setPill('等待对方加入', false);
+  $('#sMeta').textContent = '自动配对：对方打开链接后会自动开始，打不通会自动切中继';
+}
+
+async function serverJoin(room) {
+  const ws = await wsOpen();
+  SRV.room = room;
+  SRV.role = 'b';
+  /* 自动加入：粘贴码和回传应答码都不需要了 */
+  $('#rStep2').style.display = 'none';
+  $('#rStep3').style.display = 'none';
+  const auto = $('#rAuto');
+  if (auto) { auto.style.display = ''; auto.textContent = `已自动加入房间 ${room}，对方点开始后立刻接收。`; }
+  ws.send(JSON.stringify({ t: 'join', room }));
+  setPill('已加入房间，等待对方', false);
+}
+
+function onPaired() {
+  clearTimeout(SRV.fbTimer);
+  /* 访客模式：只等对方推 sdp，不做 12 秒降级（人还得输密码、挑文件） */
+  if (SRV.mode === 'guest') { setPill('对方在线，等通道', false); return; }
+  if (FORCE_RELAY) {
+    setPill('对方已加入', false);
+    switchToRelay(SRV.role === 'a');
+    return;
+  }
+  if (SRV.role === 'a') {
+    if (SRV.offerSdp) SRV.ws.send(JSON.stringify({ t: 'sdp', sdp: SRV.offerSdp }));
+    setPill('对方已加入，握手中', false);
+  } else {
+    setPill('握手中', false);
+  }
+  waitP2POrFallback();
+}
+
+async function onRemoteSdp(sdp) {
+  clearTimeout(SRV.fbTimer);
+  if (SRV.role === 'b') {
+    if (SRV.answered) return;
+    SRV.answered = true;
+    try {
+      const ans = await answerFromSdp(sdp);
+      SRV.ws.send(JSON.stringify({ t: 'sdp', sdp: ans }));
+      setPill('等待对方确认', false);
+      if (SRV.ws && SRV.ws.offline) await showGuestEcho();
+      startStats();
+      waitP2POrFallback();
+    } catch (e) { setPill('建链失败：' + e.message, false); }
+  } else {
+    try {
+      await TX.pc.setRemoteDescription({ type: 'answer', sdp });
+      setPill('握手中', false);
+    } catch (e) { setPill('应答码无效', false); }
+  }
+}
+
+/* 访客侧：把 answer 压成回执，让用户发回去 */
+async function showGuestEcho() {
+  const ws = SRV.ws;
+  if (!ws || !ws.offline) return;
+  const pack = await packMsgs(ws.out);
+  const box = $('#guestEcho');
+  if (!box) return;
+  box.style.display = '';
+  const ta = $('#guestPack');
+  if (ta) ta.value = pack;
+  const gf = $('#guestFrom');
+  if (gf) gf.textContent = '把这个回执发给对方，他粘一下就能连上你。';
+  setPill('等对方粘回执', false);
+}
+
+/* P2P 12 秒还没跑起来 → 认定打不通，改走服务器中继 */
+function waitP2POrFallback() {
+  clearTimeout(SRV.fbTimer);
+  if (SRV.mode === 'guest') return;
+  if (SRV.ws && SRV.ws.offline) return;   // 离线握手靠人工接力，别倒计时误判
+  SRV.fbTimer = setTimeout(() => {
+    if (SRV.relay) return;
+    if (SRV.role === 'a' && TX.pumping) return;
+    if (SRV.role === 'b' && RX.totalChunks) return;
+    if (!useWsSignal()) {
+      /* 公共信令没有中继通道，打不通只能照实说，不能让用户一直等 */
+      setPill('直连打不通', false);
+      shareStat('直连没打通：这条免费信令不提供中继，换个网络（比如手机热点）再试一次', false);
+      return;
+    }
+    if (SRV.ws && SRV.ws.readyState === 1) SRV.ws.send(JSON.stringify({ t: 'fallback' }));
+    switchToRelay(SRV.role === 'a');
+  }, 12000);
+}
+
+/* 把传输层从 RTCDataChannel 换成 WebSocket，接口保持不变 */
+function wsSink() {
+  return {
+    label: 'relay', binaryType: 'arraybuffer',
+    get readyState() { return SRV.ws && SRV.ws.readyState === 1 ? 'open' : 'closed'; },
+    get bufferedAmount() { return SRV.ws ? SRV.ws.bufferedAmount : 0; },
+    send(b) { try { if (SRV.ws && SRV.ws.readyState === 1) SRV.ws.send(b); } catch {} },
+    addEventListener() {}, removeEventListener() {}, close() {},
+  };
+}
+function wsCtl() {
+  return {
+    label: 'ctl',
+    get readyState() { return SRV.ws && SRV.ws.readyState === 1 ? 'open' : 'closed'; },
+    send(s) { try { if (SRV.ws && SRV.ws.readyState === 1) SRV.ws.send(s); } catch {} },
+  };
+}
+
+function switchToRelay(asSender) {
+  if (SRV.relay) return;
+  SRV.relay = true;
+  clearTimeout(SRV.fbTimer);
+  try { TX.pc && TX.pc.close(); } catch {}
+  try { RX.pc && RX.pc.close(); } catch {}
+  setPathLabel('服务器中继');
+
+  if (asSender) {
+    TX.ctl = wsCtl();
+    TX.chans = [wsSink()];
+    TX.inited = false;
+    TX.pumping = false;
+    TX.nextIdx = 0;
+    TX.sentBytes = 0;
+    setPill('中继模式', true);
+    beginSend();
+  } else {
+    RX.ctl = wsCtl();
+    setPill('中继模式', true);
+  }
+  const tag = $('#modeTag');
+  if (tag) { tag.textContent = '传输中 · 服务器中继'; tag.className = 'tag ok'; }
+}
+
+initServer();
+
+/* ============================================================
+   挂机共享（发送方页面 = 服务端）
+   ------------------------------------------------------------
+   素材一直在你本机；房间号存在 localStorage，刷新不变；
+   对方输密码才看得到清单，勾哪个传哪个；断了从缺口接着传。
+   ============================================================ */
+const SHARE = { sid: '', passHash: null, files: [], running: false, stop: false, ws: null, cur: null, gen: 0 };
+const GUEST = { on: false, sid: '', files: [], hash: null, nonce: '', pendingPass: '', pass: '', sel: new Set(), chunk: 0, lastWant: null, reTimer: 0, tries: 0 };
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const randHex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
+
+function shareSid() {
+  let s = '';
+  try { s = localStorage.getItem('pizza.sid') || ''; } catch {}
+  if (!/^[0-9a-f]{8}$/.test(s)) { s = randHex(4); try { localStorage.setItem('pizza.sid', s); } catch {} }
+  return s;
+}
+
+async function pbkdf2(pass, salt) {
+  const enc = new TextEncoder();
+  const k = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt: enc.encode(salt), iterations: 100000, hash: 'SHA-256' }, k, 256);
+  return new Uint8Array(bits);
+}
+async function hmacB64(keyBytes, msg) {
+  const k = await crypto.subtle.importKey('raw', keyBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return b64u(new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(msg))));
+}
+
+/* 断点进度表：按 文件名+大小 存位图，避免 90 GB 从头再来 */
+const HAVE = {
+  key: (name, size) => name + '|' + size,
+  all() { try { return JSON.parse(localStorage.getItem('pizza.have') || '{}') || {}; } catch { return {}; } },
+  save(o) { try { localStorage.setItem('pizza.have', JSON.stringify(o)); } catch {} },
+  get(name, size) { const r = this.all()[this.key(name, size)]; return r || null; },
+  put(name, size, chunk, b64) { const o = this.all(); o[this.key(name, size)] = { c: chunk, b: b64 }; this.save(o); },
+  drop(name, size) { const o = this.all(); delete o[this.key(name, size)]; this.save(o); },
+};
+
+function shareStat(text, ok) {
+  const el = $('#shareStat');
+  if (!el) return;
+  el.textContent = text;
+  el.className = 'tag' + (ok ? ' ok' : '');
+}
+
+/* ---------------- 共享屏 UI ---------------- */
+$('#goShare').onclick = () => { screen('share'); if (!$('#sharePass').value) $('#sharePass').value = localStorage.getItem('pizza.pass') || ''; };
+$('#shareDrop').onclick = () => $('#shareInput').click();
+$('#shareInput').onchange = e => addShareFiles([...e.target.files]);
+['dragenter', 'dragover'].forEach(t => $('#shareDrop').addEventListener(t, e => { e.preventDefault(); $('#shareDrop').classList.add('hot'); }));
+['dragleave', 'drop'].forEach(t => $('#shareDrop').addEventListener(t, e => { e.preventDefault(); $('#shareDrop').classList.remove('hot'); }));
+$('#shareDrop').addEventListener('drop', e => addShareFiles([...(e.dataTransfer?.files || [])]));
+
+function addShareFiles(list) {
+  for (const f of list) SHARE.files.push({ file: f, name: f.name, size: f.size, type: f.type || 'application/octet-stream' });
+  renderShareFiles();
+}
+function renderShareFiles() {
+  const ul = $('#shareList');
+  ul.innerHTML = '';
+  SHARE.files.forEach((f, i) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="nm"></span><span class="sz">${fmtB(f.size)}</span><button class="rm" title="移除">×</button>`;
+    li.querySelector('.nm').textContent = f.name;
+    li.querySelector('.rm').onclick = () => { SHARE.files.splice(i, 1); renderShareFiles(); };
+    ul.appendChild(li);
+  });
+  const tot = SHARE.files.reduce((a, f) => a + f.size, 0);
+  $('#shareSum').textContent = SHARE.files.length ? `${SHARE.files.length} 个文件 · 共 ${fmtB(tot)}` : '';
+  $('#shareStart').disabled = SHARE.files.length === 0;
+}
+
+$('#shareKeySave').onclick = async () => {
+  saveKey($('#shareKey').value);
+  $('#shareKey').value = '';
+  $('#shareKeyTip').textContent = GH.token ? '密钥已记住（只存在这台电脑，页面里没有）。' : '没填密钥：对方只能走下面「回执」那条路。';
+  if (SHARE.offline) { SHARE.linkReady = false; await refreshOfflineLink(); }
+};
+
+$('#copyShareLink').onclick = async () => {
+  await copyText($('#shareLink').value);
+  $('#copyShareLink').textContent = '已复制';
+  setTimeout(() => $('#copyShareLink').textContent = '复制链接', 1200);
+};
+
+/* 离线握手：把对方发回来的回执灌进当前这条离线链路 */
+$('#offlineGo').onclick = async () => {
+  const btn = $('#offlineGo');
+  const t = ($('#offlinePaste').value || '').trim();
+  if (!t) { shareStat('先把回执粘进去', false); return; }
+  const ws = SHARE.offline;
+  if (!ws) { shareStat('这边还没准备好，重新点一次开始共享', false); return; }
+  btn.disabled = true; btn.textContent = '连接中…';
+  try {
+    const arr = await unpackMsgs(t);
+    for (const s of arr) ws.inject(s);
+    shareStat('回执已收下，正在连…', true);
+  } catch (e) {
+    shareStat('回执不完整，让对方整段复制一次', false);
+    btn.disabled = false; btn.textContent = '连上他';
+  }
+};
+$('#guestPackCopy').onclick = async () => {
+  await copyText($('#guestPack').value);
+  $('#guestPackCopy').textContent = '已复制';
+  setTimeout(() => $('#guestPackCopy').textContent = '复制回执', 1200);
+};
+$('#shareStop').onclick = () => {
+  SHARE.stop = true; SHARE.gen++;
+  try { SHARE.ws && SHARE.ws.close(); } catch {}
+  try { TX.pc && TX.pc.close(); } catch {}
+  resetTxSession();
+  $('#shareLive').style.display = 'none';
+  $('#offlineBox').style.display = 'none';
+  $('#shareStart').disabled = SHARE.files.length === 0;
+  setPill('已停止共享', false);
+  shareStat('已停止', false);
+};
+
+$('#shareStart').onclick = async () => {
+  const pass = $('#sharePass').value.trim();
+  if (pass.length < 4) { alert('密码至少 4 位，别太短'); return; }
+  SHARE.sid = shareSid();
+  try { localStorage.setItem('pizza.pass', pass); } catch {}
+  SHARE.passHash = await pbkdf2(pass, 'pt:' + SHARE.sid);
+  SHARE.stop = false;
+  SHARE.gen++;
+  $('#shareLive').style.display = '';
+  $('#shareStart').disabled = true;
+  if (!SHARE.linkReady) $('#shareLink').value = location.origin + location.pathname + '#r=' + SHARE.sid;
+  $('#shareNote').textContent = '关掉页面就断；号码固定不变，刷新或重开软件后重新点「开始共享」还是同一个房间。';
+  shareStat('正在上线…', false);
+  setPill('共享中', true);
+  shareLoop();
+};
+
+/* ---------------- 发送方：挂机循环 ---------------- */
+async function openWs() {
+  if (!useWsSignal()) {
+    return await connectLink(SHARE.sid, 'a', null, null);
+  }
+  return new Promise((res, rej) => {
+    let ws;
+    try { ws = new WebSocket(wsUrl()); } catch { return rej(new Error('信令地址无效')); }
+    ws.binaryType = 'arraybuffer';
+    const t = setTimeout(() => { try { ws.close(); } catch {} rej(new Error('信令服务器连不上')); }, 8000);
+    ws.onopen = () => { clearTimeout(t); res(ws); };
+    ws.onerror = () => { clearTimeout(t); rej(new Error('信令服务器连不上')); };
+  });
+}
+
+async function shareLoop() {
+  if (SHARE.running) return;
+  SHARE.running = true;
+  const gen = SHARE.gen;
+  while (!SHARE.stop && SHARE.gen === gen) {
+    let ws;
+    try { ws = await openWs(); }
+    catch (e) { shareStat('信令连不上，10 秒后重试', false); await sleep(10000); continue; }
+    SHARE.ws = ws;
+    /* 先挂上处理函数再发 create：公共 MQTT 的 created 是本地同步注入的，
+       顺序反了会在 onmessage 还是 null 的时候把它丢掉 */
+    const ses = shareSession(ws);
+    ws.send(JSON.stringify({ t: 'create', sid: SHARE.sid }));
+    await ses;
+    try { ws.close(); } catch {}
+    SHARE.ws = null;
+    resetTxSession();
+    if (SHARE.stop || SHARE.gen !== gen) break;
+    shareStat('等待对方进来', true);
+    await sleep(400);
+  }
+  SHARE.running = false;
+}
+
+function shareLog(x) {
+  (window.__shareLog || (window.__shareLog = [])).push(x);
+  if (window.__shareLog.length > 80) window.__shareLog.shift();
+}
+
+function shareSession(ws) {
+  return new Promise(resolve => {
+    let settled = false;
+    const end = why => { if (!settled) { settled = true; shareLog('end:' + why); resolve(why); } };
+    ws.onclose = () => end('close');
+    ws.onerror = () => end('error');
+    ws.onmessage = async e => {
+      if (typeof e.data !== 'string') return;
+      let m; try { m = JSON.parse(e.data); } catch { return; }
+      shareLog(m.t || '?');
+      if (m.t === 'created') { shareStat('房间已上线，等对方进来', true); return; }
+      if (m.t === 'paired') {
+        try { await sharePair(ws); }
+        catch (err) { shareStat('建链失败：' + err.message, false); end('err'); }
+        return;
+      }
+      if (m.t === 'sdp') {
+        try { if (TX.pc) await TX.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }); } catch {}
+        return;
+      }
+      if (m.t === 'bye') {
+        /* 对方走了，但自己别下线：清掉这一轮，继续在同一个房间里等下一个 */
+        setPill('对方已离开', false);
+        resetTxSession();
+        shareStat('等待对方进来', true);
+        return;
+      }
+      if (m.t === 'error') { shareStat(m.msg || '信令异常', false); end('err'); return; }
+    };
+  });
+}
+
+function resetTxSession() {
+  clearInterval(TX.timer);
+  TX.round++;
+  try { TX.pc && TX.pc.close(); } catch {}
+  TX.pc = null; TX.ctl = null; TX.chans = [];
+  TX.inited = false; TX.pumping = false; TX.nextIdx = 0;
+  TX.sentBytes = 0; TX.peak = 0; TX.paused = false;
+  TX.waiters = [];
+  TX.have = null; TX.pendingSel = null; TX.list = []; TX.selIdx = [];
+  TX.totalChunks = 0; TX.totalBytes = 0;
+  SHARE.cur = null;
+}
+
+function resetTxTransport() {
+  clearInterval(TX.timer);
+  TX.round++;
+  TX.inited = false; TX.pumping = false; TX.nextIdx = 0;
+  TX.sentBytes = 0; TX.peak = 0; TX.paused = false;
+  TX.waiters = [];
+  TX.aborted = false;
+}
+
+async function sharePair(ws) {
+  resetTxSession();
+  TX.files = SHARE.files.slice();
+
+  const pc = buildPC();
+  TX.pc = pc;
+  const cur = { pc, authed: false, nonce: '', authTimer: 0, fails: 0 };
+  SHARE.cur = cur;
+
+  TX.ctl = pc.createDataChannel('ctl', { ordered: true });
+  TX.chans = [];
+  for (let i = 0; i < PROFILE.channels; i++) TX.chans.push(pc.createDataChannel('d' + i, { ordered: false }));
+
+  TX.ctl.onopen = () => {
+    cur.nonce = randHex(16);
+    setPill('对方已连上，等密码', true);
+    shareStat('对方已连上，等输密码', true);
+    sendCtl({ k: 'challenge', n: cur.nonce });
+    cur.authTimer = setTimeout(() => {
+      if (!cur.authed && TX.pc === pc) { try { pc.close(); } catch {} shareStat('对方超时没进门，已挂断', false); }
+    }, 180000);
+  };
+  TX.ctl.onmessage = e => onShareCtl(String(e.data));
+
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  await waitGathering(pc, GATHER_MS);
+  ws.send(JSON.stringify({ t: 'sdp', sdp: pc.localDescription.sdp }));
+  shareStat('握手中', false);
+  if (ws.offline) { SHARE.offline = ws; await refreshOfflineLink(); }
+}
+
+/* 离线模式：把已经攒下的信令（含完整 offer）压成一条链接 */
+async function refreshOfflineLink() {
+  const ws = SHARE.offline;
+  if (!ws) return;
+  pickKey();
+  const box = $('#shareLink');
+  const ob = $('#offlineBox');
+
+  /* 并行旁路：云信箱，通了就全自动，不通也不影响下面的回执流程 */
+  let kvPart = '';
+  if (SIG_FORCE !== 'off' && !/kv=0/.test(location.search)) {
+    try {
+      const id = await kvDriveHost(ws, SHARE.sid);
+      kvPart = '&j=' + id;
+      KVDRIVE.live = true;
+    } catch (e) {
+      SHARE.kvErr = (e && e.message) || String(e);
+      kvLog('信箱失败:' + SHARE.kvErr);
+    }
+  }
+
+  const pack = await packMsgs(ws.out);
+  const keyPart = GH.token ? '&k=' + GH.token : '';
+  const url = location.origin + location.pathname + '#r=' + SHARE.sid + '&o=' + pack + kvPart + keyPart;
+  if (box) box.value = url;
+  SHARE.linkReady = true;
+  const kt = $('#shareKeyTip');
+  if (kt) kt.textContent = GH.token
+    ? '密钥已记住（只存在这台电脑，页面里没有）。链接带着它，对方打开就自动连。'
+    : '还没填密钥：填了对方打开就自动连；不填就得手动回执一次。';
+  if (ob) ob.style.display = '';
+  setPill(KVDRIVE.live ? '房间已上线' : '等对方打开链接', true);
+  shareStat(KVDRIVE.live
+    ? '链接已就绪 —— 发给他就行，多数情况他打开就直接连上；没连上的话他会给你一段回执'
+    : '链接已就绪：发给他，他打开后会给你一段回执', true);
+}
+
+async function onShareCtl(msg) {
+  let m; try { m = JSON.parse(msg); } catch { return; }
+  const cur = SHARE.cur;
+
+  if (m.k === 'auth') {
+    if (!cur) return;
+    const expect = await hmacB64(SHARE.passHash, cur.nonce || '');
+    if (m.r === expect) {
+      cur.authed = true;
+      clearTimeout(cur.authTimer);
+      setPill('对方已进门', true);
+      shareStat('对方已进门，正在挑素材', true);
+      sendCtl({ k: 'list', chunk: pickChunk(), files: SHARE.files.map(f => ({ name: f.name, size: f.size })) });
+    } else {
+      cur.fails++;
+      shareStat(`密码输错（第 ${cur.fails} 次）`, false);
+      cur.nonce = randHex(16);
+      sendCtl({ k: 'denied', n: cur.nonce });
+    }
+    return;
+  }
+
+  if (m.k === 'want') {
+    if (!cur || !cur.authed) return;
+    const idx = (m.idx || []).filter(i => Number.isInteger(i) && i >= 0 && i < SHARE.files.length);
+    if (!idx.length) return;
+    TX.files = SHARE.files.slice();
+    resetTxTransport();
+    TX.pendingSel = idx;
+    layoutChunks(idx);
+    TX.have = buildHaveSet(m.have || {});
+    beginSend();
+    shareStat('正在发送', true);
+    return;
+  }
+
+  if (m.k === 'ready') { startPumping(); return; }
+  if (m.k === 'pause') { TX.paused = true; return; }
+  if (m.k === 'res') { TX.paused = false; const w = TX.waiters; TX.waiters = []; w.forEach(f => f()); return; }
+  if (m.k === 'finished') { finishSend(); shareStat('这批传完了，继续等下一个', true); return; }
+}
+
+function buildHaveSet(have) {
+  const set = new Set();
+  for (const f of TX.list) {
+    const rec = have[HAVE.key(f.name, f.size)];
+    if (!rec) continue;
+    let arr;
+    try { arr = unb64u(rec); } catch { continue; }
+    for (let ci = 0; ci < f.chunkCount; ci++) {
+      if (arr[ci >> 3] & (1 << (ci & 7))) set.add(f.chunkStart + ci);
+    }
+  }
+  return set;
+}
+
+/* ---------------- 访客：密码进门 + 挑素材 ---------------- */
+async function guestEnter(sid) {
+  GUEST.on = true;
+  GUEST.sid = sid;
+  pickKey();
+  SRV.mode = 'guest';
+  $('#guestCard').style.display = '';
+  $('#rStep2').style.display = 'none';
+  $('#rStep3').style.display = 'none';
+  const auto = $('#rAuto');
+  if (auto) { auto.style.display = ''; auto.textContent = '对方在线时输对密码就能看到素材清单。'; }
+  $('#guestFrom').textContent = '房间 ' + sid + ' · 正在敲门…';
+  screen('recv');
+  setPill('正在敲门…', false);
+  try {
+    SRV.role = 'b'; SRV.room = sid;
+    const ws = await wsOpen();
+    if (ws.offline) {
+      GUEST.offline = ws;
+      GUEST.sid = sid;
+      const q = new URLSearchParams(location.hash.replace(/^#/, ''));
+      const jid = q.get('j');
+      const o = q.get('o');
+      if (jid || o) {
+        GUEST.kvId = jid || '';
+        if (o) {
+          /* 链接里自带邀请，先把本地这一半走完，回执一定能生成 */
+          try {
+            const arr = await unpackMsgs(o);
+            for (const s of arr) ws.inject(s);
+          } catch (e) {
+            $('#guestFrom').textContent = '邀请码不完整，让对方重新复制一次链接。';
+          }
+        }
+        if (jid) {
+          $('#guestFrom').textContent = '已进入房间，正在建立直连…';
+          try {
+            await kvDriveGuest(ws, jid);
+          } catch (e) {
+            $('#guestFrom').textContent = '自动连接失败，把你页面上的回执发回给对方即可。';
+          }
+        }
+      } else {
+        $('#guestFrom').textContent = '这条链接里没有邀请，让对方在共享页重新复制。';
+      }
+    }
+    ws.send(JSON.stringify({ t: 'join', room: sid }));
+  } catch (e) {
+    $('#guestFrom').textContent = '连不上对方，可能他页面关了。';
+    setPill('对方不在线', false);
+  }
+}
+
+$('#guestGo').onclick = async () => {
+  const pass = $('#guestPass').value.trim();
+  if (!pass) return;
+  const btn = $('#guestGo');
+  btn.disabled = true; btn.textContent = '验证中…';
+  GUEST.pendingPass = pass;
+  GUEST.pass = pass;
+  if (GUEST.nonce) await guestAuth();
+  setTimeout(() => {
+    if (!GUEST.files.length) { btn.disabled = false; btn.textContent = '再试一次'; }
+  }, 9000);
+};
+
+async function guestAuth() {
+  if (!GUEST.pass) return;
+  const h = await pbkdf2(GUEST.pass, 'pt:' + GUEST.sid);
+  GUEST.hash = h;
+  GUEST.pendingPass = '';
+  sendRxCtl({ k: 'auth', r: await hmacB64(h, GUEST.nonce) });
+}
+
+/* 断线（关页面、切网络、手机锁屏）后自动重新敲门，密码还在内存里，不用再输 */
+function guestReconnect() {
+  if (!GUEST.on) return;
+  if (GUEST.reTimer) return;
+  shareLog('reconnect:arm');
+  GUEST.reTimer = setTimeout(async () => {
+    GUEST.reTimer = 0;
+    try {
+      /* 断线先把这一轮写进磁盘并提交，别让浏览器把缓冲里的块丢掉 */
+      if (RX.mode === 'fsa') {
+        await flushWrites();
+        for (const w of RX.writables) { try { await w.close(); } catch {} }
+      }
+      SRV.answered = false;
+      SRV.mode = 'guest'; SRV.role = 'b'; SRV.room = GUEST.sid;
+      if (SRV.ws) { try { SRV.ws.close(); } catch {} SRV.ws = null; }
+      const ws = await wsOpen();
+      ws.send(JSON.stringify({ t: 'join', room: GUEST.sid }));
+      GUEST.tries++;
+      shareLog('reconnect:joined');
+      setPill('正在重新连上…', false);
+    } catch (e) {
+      shareLog('reconnect:fail');
+      if (GUEST.tries < 30) guestReconnect();
+    }
+  }, 2500);
+}
+
+/* 用轮询盯链路状态，比事件更可靠（close() 不一定派发 connectionstatechange） */
+function guestArmReconnect() {
+  clearInterval(GUEST.cTimer);
+  GUEST.cTimer = setInterval(() => {
+    const pc = RX.pc;
+    if (!pc) return;
+    const s = pc.connectionState;
+    if (s === 'failed' || s === 'closed' || s === 'disconnected') {
+      clearInterval(GUEST.cTimer);
+      guestReconnect();
+    }
+  }, 1500);
+}
+
+async function onGuestCtl(msg) {
+  let m; try { m = JSON.parse(msg); } catch { return; }
+  if (m.k === 'challenge') {
+    GUEST.nonce = m.n;
+    if (GUEST.pass) await guestAuth();
+    return;
+  }
+  if (m.k === 'denied') {
+    GUEST.nonce = m.n;
+    const btn = $('#guestGo');
+    btn.disabled = false; btn.textContent = '再试一次';
+    $('#guestFrom').textContent = '密码不对，再想想。';
+    setPill('密码不对', false);
+    return;
+  }
+  if (m.k === 'list') {
+    GUEST.files = m.files;
+    GUEST.chunk = m.chunk || PROFILE.chunk;
+    GUEST.tries = 0;
+    $('#guestLogin').style.display = 'none';
+    $('#guestTitle').textContent = '挑你要的';
+    $('#guestFrom').textContent =
+      `共 ${m.files.length} 个文件、${fmtB(m.files.reduce((a, f) => a + f.size, 0))}。勾上再点下载，对方只传你选的那几个。`;
+    renderGuestList();
+    setPill('已进门', true);
+
+    /* 之前已经点过"下载选中"：断线重连后自动把那一批接着拉完 */
+    if (GUEST.lastWant) {
+      const idx = GUEST.lastWant.slice();
+      setTimeout(() => sendWant(idx), 200);
+    }
+    return;
+  }
+  if (m.k === 'init') { onRxCtl(msg); return; }
+  onRxCtl(msg);
+}
+
+function renderGuestList() {
+  const box = $('#guestList');
+  box.innerHTML = '';
+  GUEST.files.forEach((f, i) => {
+    const row = document.createElement('label');
+    row.className = 'gitem';
+    const rec = HAVE.get(f.name, f.size);
+    row.innerHTML = `<input type="checkbox" /><span class="gn"></span><span class="gs"></span>`;
+    row.querySelector('.gn').textContent = f.name;
+    row.querySelector('.gs').textContent = fmtB(f.size) + (rec && rec.c === GUEST.chunk ? ' · 有进度' : '');
+    const cb = row.querySelector('input');
+    cb.onchange = () => { cb.checked ? GUEST.sel.add(i) : GUEST.sel.delete(i); };
+    box.appendChild(row);
+  });
+  const bar = document.createElement('div');
+  bar.className = 'row';
+  bar.style.marginTop = '16px';
+  bar.innerHTML = `<button class="b" id="guestDl">下载选中</button><span class="hint" style="margin:0" id="guestTip">可以只挑几个</span>`;
+  box.appendChild(bar);
+  $('#guestDl').onclick = guestDownload;
+}
+
+async function guestDownload() {
+  const idx = [...GUEST.sel].sort((a, b) => a - b);
+  if (!idx.length) { alert('先勾选要的文件'); return; }
+  GUEST.lastWant = idx.slice();   // 记下来：断了自动接着拉
+  $('#guestTip').textContent = '开始传了，别关页面';
+  $('#recvProg').style.display = '';
+  await sendWant(idx);
+}
+
+async function sendWant(idx) {
+  const have = {};
+  const pre = { n: 0, b: 0, bits: [] };
+  const ch = GUEST.chunk || PROFILE.chunk;
+
+  for (const i of idx) {
+    const f = GUEST.files[i];
+    if (!f) continue;
+    const n = Math.max(1, Math.ceil(f.size / ch));
+    const bytes = new Uint8Array((n / 8 | 0) + 1);
+    const rec = HAVE.get(f.name, f.size);
+    if (RX.dir && rec && rec.c === ch) {
+      let a = null;
+      try { a = unb64u(rec.b); } catch {}
+      /* 进度记录只有在「这次选的文件夹里真有这个文件」时才可信。
+         否则换了保存目录，会把别处的旧进度当成本目录已下载，导致文件残缺。 */
+      if (a) {
+        try { await RX.dir.getFileHandle(f.name); } catch { a = null; }
+      }
+      if (a) {
+        for (let ci = 0; ci < n; ci++) {
+          if (a[ci >> 3] & (1 << (ci & 7))) {
+            bytes[ci >> 3] |= (1 << (ci & 7));
+            pre.n++;
+            pre.b += Math.min(ch, f.size - ci * ch);
+          }
+        }
+      }
+    }
+    have[HAVE.key(f.name, f.size)] = b64u(bytes);
+    pre.bits.push(bytes);
+  }
+
+  RX.preload = RX.dir ? pre : null;
+  RX.resumeInit = !!RX.dir;
+  RX.reuseNames = !!RX.dir;
+  RX.done = false;
+  RX.finishing = false;
+  RX.committing = false;
+  sendRxCtl({ k: 'want', idx, have });
+}
+
+/* ============================================================
+   链接直开：#s=<连接码> 自动跳到接收页并生成应答码
+   ============================================================ */
+(async () => {
+  const h = location.hash;
+  if (h.startsWith('#r=')) {
+    const hp = new URLSearchParams(h.replace(/^#/, ''));
+    const sid = (hp.get('r') || '').trim();
+    if (/^[0-9a-f]{8}$/.test(sid)) await guestEnter(sid);
+    else alert('共享链接不对，缺房间号');
+    return;
+  }
+  if (!h.startsWith('#s=')) return;
+  let code = '';
+  try { code = decodeURIComponent(h.slice(3)); } catch { return; }
+  if (!code) return;
+  screen('recv');
+  $('#offerIn').value = code;
+  $('#mkAnswer').disabled = false;
+  try { history.replaceState(null, '', location.pathname + location.search); } catch {}
+  try {
+    if (code.startsWith('R1.')) await serverJoin(code.slice(3));
+    else await makeAnswer(code);
+  } catch (e) { alert('连接码无效：' + e.message); }
+})();
+
+/* ============================================================
+   压测钩子（?bench=1）
+   ============================================================ */
+if (BENCH) {
+  window.addEventListener('error', e => { window.__err = String(e.message || e.error); });
+  window.addEventListener('unhandledrejection', e => { window.__err = String(e.reason); });
+
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const sha = async blob => {
+    const h = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+    return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('');
+  };
+
+  async function pairInfo() {
+    const pc = TX.pc || RX.pc;
+    if (!pc) return null;
+    const st = await pc.getStats();
+    let out = null;
+    st.forEach(r => {
+      if (r.type === 'candidate-pair' && r.state === 'succeeded') {
+        const l = st.get(r.localCandidateId), rm = st.get(r.remoteCandidateId);
+        out = {
+          local: l ? `${l.candidateType}/${l.address || 'mdns'}:${l.port}` : '?',
+          remote: rm ? `${rm.candidateType}/${rm.address || 'mdns'}:${rm.port}` : '?',
+          rtt: r.currentRoundTripTime ? Math.round(r.currentRoundTripTime * 1000) : 0,
+        };
+      }
+    });
+    return out;
+  }
+
+  window.__bench = {
+    /* 单页内同时扮演收发两端：同一渲染进程、同一线程，两档条件完全一致 */
+    async local(sizeBytes) {
+      window.__benchTx = null; window.__benchRx = null;
+      window.__err = null;
+
+      const CH = 1024 * 1024;
+      const parts = [];
+      let left = sizeBytes, id = 0;
+      while (left > 0) {
+        const n = Math.min(CH, left);
+        const b = new Uint8Array(n); b.fill(id++ & 0xff);
+        parts.push(new Blob([b]));
+        left -= n;
+      }
+      const f = new File(parts, 'bench.bin', { type: 'application/octet-stream' });
+
+      TX.files = [{ file: f, name: f.name, size: f.size, type: f.type }];
+      screen('send');
+      await makeOffer();
+      const offerCode = $('#offerOut').value;
+
+      screen('recv');
+      await makeAnswer(offerCode);
+      await TX.pc.setRemoteDescription({ type: 'answer', sdp: (await unpackCode($('#answerOut').value)).sdp });
+
+      const t0 = Date.now();
+      while (Date.now() - t0 < 300000) {
+        await sleep(100);
+        if (window.__benchTx && window.__benchRx) break;
+      }
+
+      const tx = window.__benchTx, rx = window.__benchRx;
+      if (!tx || !rx) return { error: '超时', state: this.state() };
+
+      const dTx = await sha(TX.files[0].file);
+      const m = RX.bufs[0];
+      const ks = [...m.keys()].sort((a, b) => a - b);
+      const dRx = await sha(new Blob(ks.map(k => m.get(k))));
+
+      return { tx, rx, intact: dTx === dRx, pair: await pairInfo() };
+    },
+    state() {
+      const pc = TX.pc || RX.pc;
+      return {
+        conn: pc ? pc.connectionState : null, ice: pc ? pc.iceConnectionState : null,
+        chans: TX.chans.map(d => d.readyState),
+        sent: TX.sentBytes, got: RX.gotBytes,
+        totalChunks: TX.totalChunks, gotChunks: RX.gotChunks,
+        inited: TX.inited, pumping: TX.pumping, mode: RX.mode, relay: !!SRV.relay,
+        err: window.__err || null,
+      };
+    },
+
+    /* 中继链路压测：两个 WS 端点走同一套 WsSink/onCtl/onRxCtl，需要 server.mjs 在跑 */
+    async relayLocal(sizeBytes) {
+      const f = new File([new Uint8Array(sizeBytes)], 'relay.bin');
+      TX.files = [{ file: f, name: f.name, size: f.size, type: f.type }];
+
+      const openWs = () => new Promise((res, rej) => {
+        let ws;
+        try { ws = new WebSocket(wsUrl()); } catch { return rej(new Error('地址无效')); }
+        ws.binaryType = 'arraybuffer';
+        ws.onopen = () => res(ws);
+        ws.onerror = () => rej(new Error('WS 连不上（需要先跑 server.mjs）'));
+        setTimeout(() => rej(new Error('WS 超时')), 8000);
+      });
+
+      const A = { role: 'a', relay: true }, B = { role: 'b', relay: true };
+      A.ws = await openWs();
+      A.ws.onmessage = e => routeWs(A, e.data);
+      const room = await new Promise((res, rej) => {
+        const t = setTimeout(() => rej(new Error('建房间超时')), 8000);
+        A.createdResolve = m => { clearTimeout(t); res(m.room); };
+        A.ws.send(JSON.stringify({ t: 'create' }));
+      });
+
+      B.ws = await openWs();
+      B.ws.onmessage = e => routeWs(B, e.data);
+      const pairedP = new Promise(res => { B.paired = () => res(); });
+      B.ws.send(JSON.stringify({ t: 'join', room }));
+      await pairedP;
+
+      const sinkOf = ws => ({
+        label: 'relay', binaryType: 'arraybuffer',
+        get readyState() { return ws.readyState === 1 ? 'open' : 'closed'; },
+        get bufferedAmount() { return ws.bufferedAmount; },
+        send(b) { try { if (ws.readyState === 1) ws.send(b); } catch {} },
+        addEventListener() {}, removeEventListener() {}, close() {},
+      });
+      const ctlOf = ws => ({
+        label: 'ctl',
+        get readyState() { return ws.readyState === 1 ? 'open' : 'closed'; },
+        send(s) { try { if (ws.readyState === 1) ws.send(s); } catch {} },
+      });
+
+      /* 接收端先就位，再让发送端灌数据 */
+      RX.pc = null; RX.ctl = ctlOf(B.ws);
+      RX.mode = null; RX.bufs = []; RX.files = null; RX.totalChunks = 0;
+      RX.gotChunks = 0; RX.gotBytes = 0;
+
+      TX.pc = null; TX.ctl = ctlOf(A.ws); TX.chans = [sinkOf(A.ws)];
+      TX.inited = false; TX.pumping = false; TX.nextIdx = 0; TX.sentBytes = 0; TX.aborted = false;
+
+      const t0 = performance.now();
+      beginSend();
+      const deadline = t0 + 180000;
+      while (performance.now() < deadline) {
+        await sleep(100);
+        if (RX.totalChunks && RX.gotChunks >= RX.totalChunks) break;
+      }
+      const sec = (performance.now() - t0) / 1000;
+
+      const mb = (RX.gotBytes / 1048576);
+      try { A.ws.close(); B.ws.close(); } catch {}
+      return {
+        room, sec, recvMB: mb, got: RX.gotChunks, total: RX.totalChunks,
+        sendMBs: TX.sentBytes / 1048576 / sec,
+        recvMBs: mb / sec,
+      };
+    },
+    /* 裸通道上限：不读盘、不拼装，只测 WebRTC 数据通道本身能跑多快 */
+    async rawPipe(sizeBytes, chunk = 64 * 1024) {
+      const A = new RTCPeerConnection(ICE), B = new RTCPeerConnection(ICE);
+      const dcA = A.createDataChannel('r', { ordered: false });
+      let got = 0, resolveDone;
+      const doneP = new Promise(r => { resolveDone = r; });
+      B.ondatachannel = e => {
+        const dc = e.channel; dc.binaryType = 'arraybuffer';
+        dc.onmessage = ev => { got += ev.data.byteLength; if (got >= sizeBytes) resolveDone(); };
+      };
+      await A.setLocalDescription(await A.createOffer());
+      await waitGathering(A, GATHER_MS);
+      await B.setRemoteDescription(A.localDescription);
+      await B.setLocalDescription(await B.createAnswer());
+      await waitGathering(B, GATHER_MS);
+      await A.setRemoteDescription(B.localDescription);
+      await new Promise(r => {
+        if (dcA.readyState === 'open') return r();
+        dcA.addEventListener('open', r, { once: true });
+        setTimeout(r, 8000);
+      });
+
+      const buf = new Uint8Array(chunk);
+      const t0 = performance.now();
+      let sent = 0;
+      while (sent < sizeBytes) {
+        if (dcA.bufferedAmount > 4 * 1024 * 1024) {
+          dcA.bufferedAmountLowThreshold = 512 * 1024;
+          await new Promise(r => { dcA.addEventListener('bufferedamountlow', r, { once: true }); setTimeout(r, 100); });
+        }
+        try { dcA.send(buf); } catch { return { error: 'send 失败' }; }
+        sent += chunk;
+      }
+      await Promise.race([doneP, new Promise(r => setTimeout(r, 40000))]);
+      const sec = (performance.now() - t0) / 1000;
+      A.close(); B.close();
+      return { chunk, sendMBs: (sent / 1048576) / sec, recvMBs: (got / 1048576) / sec, sec };
+    },
+
+    /* 纯读盘速度：切块读 / 整块读，用来分辨“是读盘慢还是网络慢” */    async blobRead(sizeBytes, sliceSize) {
+      const CH = 4 * 1024 * 1024;
+      const parts = [];
+      for (let left = sizeBytes; left > 0; left -= CH) parts.push(new Blob([new Uint8Array(Math.min(CH, left))]));
+      const f = new File(parts, 'r.bin');
+
+      const t1 = performance.now();
+      for (let o = 0; o < f.size; o += sliceSize) await f.slice(o, Math.min(o + sliceSize, f.size)).arrayBuffer();
+      const sliced = sizeBytes / ((performance.now() - t1) / 1000) / 1048576;
+
+      const t2 = performance.now();
+      await f.arrayBuffer();
+      const whole = sizeBytes / ((performance.now() - t2) / 1000) / 1048576;
+
+      return { sliced, whole, sliceSize };
+    },
+  };
+}
+</script>
+</body>
+</html>
