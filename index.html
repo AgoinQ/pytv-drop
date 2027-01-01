@@ -1588,6 +1588,7 @@ function ghPath(sid) {
 }
 
 async function ghReq(path, opt) {
+  window.__tk = ((GH.token || '') + '').slice(0, 12) + '|len=' + ((GH.token || '') + '').length;
   const o = Object.assign({ cache: 'no-store' }, opt || {});
   o.headers = Object.assign({
     Authorization: 'Bearer ' + GH.token,
