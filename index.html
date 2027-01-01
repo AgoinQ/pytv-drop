@@ -1612,10 +1612,14 @@ async function ghReq(path, opt) {
     'Content-Type': 'application/json',
   }, (opt && opt.headers) || {});
   const job = fetch('https://api.github.com' + path, o).then(async (r) => {
+    const etag = r.headers.get('etag') || '';
     const txt = await r.text();
     let j = null;
     try { j = JSON.parse(txt); } catch (e) {}
+    /* 304 = 内容没变。GitHub 明说 304 不计入速率限额，靠它把轮询的额度压下来 */
+    if (r.status === 304) return { __notModified: true, etag };
     if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + String((j && j.message) || '').slice(0, 40));
+    if (j && typeof j === 'object') { try { j.__etag = etag; } catch (e) {} }
     return j;
   });
   const guard = new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), KV_MS));
@@ -1635,13 +1639,15 @@ async function kvNew(sid, data) {
 }
 
 /* 读文件：带时间戳破缓存，GitHub 的响应默认会被浏览器缓存 60 秒 */
-async function kvGet(sid) {
+async function kvGet(sid, etag) {
   try {
     const q = '?ref=' + encodeURIComponent(GH.branch || 'main') + '&t=' + Date.now();
-    const r = await ghReq(ghPath(sid) + q);
+    const opt = etag ? { headers: { 'If-None-Match': etag } } : undefined;
+    const r = await ghReq(ghPath(sid) + q, opt);
+    if (r && r.__notModified) return { notModified: true, etag: r.etag };
     if (!r || !r.content) return null;
     const raw = b64d(String(r.content).replace(/\s+/g, ''));
-    return { data: JSON.parse(new TextDecoder().decode(raw)), sha: r.sha };
+    return { data: JSON.parse(new TextDecoder().decode(raw)), sha: r.sha, etag: r.__etag || '' };
   } catch (e) {
     SHARE.kvGetErr = (e && e.message) || String(e);
     return null;
@@ -1670,7 +1676,10 @@ async function kvPut(sid, sha, data) {
 /* 预热：首次跨域要冷启动 DNS + TLS 握手，页面一开就先打一发 */
 try { fetch('https://api.github.com/zen', { cache: 'no-store' }).catch(() => {}); } catch (e) {}
 
-/* 发送方：建信箱 → 每 1.4 秒把自己的信令推上去、把对方的拉下来 */
+/* 发送方：建信箱 → 每 2 秒把自己的信令推上去、把对方的拉下来
+   ⚠️ 这里以前有个 setTimeout(stopKv, 60000)：60 秒后就不再盯信箱了。
+   可是分享链接是要长期发的，对方一分钟以后才点开是常态 —— 那之后就永远连不上。
+   所以现在只要还在共享就一直盯着，直到数据通道真的通了才收工。 */
 async function kvDriveHost(ws, sid) {
   const room = await kvNew(sid, { a: '', b: '' });
   if (!room || !room.id) throw new Error('信箱建立失败');
@@ -1680,11 +1689,14 @@ async function kvDriveHost(ws, sid) {
   let sha = room.sha;
   let pushed = '';
   let pulled = '';
+  let etag = '';
   const tick = async () => {
     try {
       if (typeof TX !== 'undefined' && TX.ctl && TX.ctl.readyState === 1) { stopKv(); return; }
-      const cur = await kvGet(sid);
+      const cur = await kvGet(sid, etag);
       if (!cur) return;
+      if (cur.notModified) return;          // 内容没变，这一发不计额度
+      etag = cur.etag || '';
       sha = cur.sha;
       const data = Object.assign({}, cur.data || {});
       let dirty = false;
@@ -1694,29 +1706,54 @@ async function kvDriveHost(ws, sid) {
         pulled = data.b;
         try { for (const s of await unpackMsgs(data.b)) ws.inject(s); } catch (e) {}
       }
-      if (dirty) sha = await kvPut(sid, sha, data);
-    } catch (e) {}
+      if (dirty) { sha = await kvPut(sid, sha, data); etag = ''; }
+    } catch (e) { SHARE.kvErr = (e && e.message) || String(e); }
   };
   await tick();
-  KVDRIVE.timer = setInterval(tick, 1400);
-  setTimeout(stopKv, 60000);
+  KVDRIVE.timer = setInterval(tick, 2000);
   return room.id;
 }
 function stopKv() {
   if (KVDRIVE.timer) { clearInterval(KVDRIVE.timer); KVDRIVE.timer = null; }
 }
 
-/* 访客：只读同一封信箱，读不到的就不动 */
+/* 访客（链接里自带邀请 o= 的情况）：只把自己的那一半写回去，写成功就收工。
+   这一次写入是整条链路上唯一的网络动作 —— 不轮询、不占额度，手机也扛得住。 */
+async function kvPushGuest(ws, id) {
+  for (let i = 0; i < 7; i++) {
+    try {
+      const cur = await kvGet(id);
+      if (!cur || cur.notModified || !cur.data) throw new Error(cur && cur.notModified ? '内容未变' : '信箱读不到');
+      const data = Object.assign({}, cur.data);
+      const pack = ws.out.length ? await packMsgs(ws.out) : '';
+      if (!pack) { GUEST.kvOk = true; return true; }
+      data.b = pack;
+      await kvPut(id, cur.sha, data);
+      GUEST.kvOk = true;
+      GUEST.kvErr = '';
+      return true;
+    } catch (e) {
+      GUEST.kvErr = (e && e.message) || String(e);
+      await new Promise(r => setTimeout(r, 700 + i * 800));
+    }
+  }
+  return false;
+}
+
+/* 访客（老链接、没有 o= 的情况）：只能从信箱里取对方那一半，取到就停 */
 async function kvDriveGuest(ws, id, readA) {
   let sha = '';
   let pushed = '';
   let pulled = '';
+  let etag = '';
   let pullA = readA !== false;
   const tick = async () => {
     try {
       if (typeof RX !== 'undefined' && RX.gotBytes > 0) { stopKvGuest(); return; }
-      const cur = await kvGet(id);
+      const cur = await kvGet(id, etag);
       if (!cur) return;
+      if (cur.notModified) return;
+      etag = cur.etag || '';
       sha = cur.sha;
       const data = Object.assign({}, cur.data || {});
       if (pullA && data.a && data.a !== pulled) {
@@ -1724,12 +1761,11 @@ async function kvDriveGuest(ws, id, readA) {
         try { for (const s of await unpackMsgs(data.a)) ws.inject(s); if (ws.out.length) pullA = false; } catch (e) {}
       }
       const pack = ws.out.length ? await packMsgs(ws.out) : '';
-      if (pack && pack !== pushed) { data.b = pack; pushed = pack; sha = await kvPut(id, sha, data); }
-    } catch (e) {}
+      if (pack && pack !== pushed) { data.b = pack; pushed = pack; sha = await kvPut(id, sha, data); etag = ''; }
+    } catch (e) { GUEST.kvErr = (e && e.message) || String(e); }
   };
   await tick();
-  GUEST.kvTimer = setInterval(tick, 1400);
-  setTimeout(stopKvGuest, 60000);
+  GUEST.kvTimer = setInterval(tick, 2000);
 }
 function stopKvGuest() {
   if (GUEST.kvTimer) { clearInterval(GUEST.kvTimer); GUEST.kvTimer = null; }
@@ -2326,6 +2362,7 @@ async function sharePair(ws) {
 async function refreshOfflineLink() {
   const ws = SHARE.offline;
   if (!ws) return;
+  stopKv();                      // 每轮都重建轮询，先停旧的，免得堆成好几条同时打 GitHub
   pickKey();
   const box = $('#shareLink');
   const ob = $('#offlineBox');
@@ -2345,9 +2382,12 @@ async function refreshOfflineLink() {
 
   const pack = await packMsgs(ws.out);
   const keyPart = GH.token ? '&k=' + GH.token : '';
-  /* 信箱通了就用短链（约 60 字，对方打开自动连）；没通才把邀请塞进链接兜底 */
+  /* 邀请永远塞进链接里（一次约 800 字，微信发得出去）：
+     对方手机就算读信箱很慢或读不到，也已经握有完整邀请，只需要写一次回来。
+     信箱通的时候再附上 j=，这样他连读都不用读。 */
   const url = location.origin + location.pathname + '#r=' + SHARE.sid
-    + (kvPart ? kvPart + keyPart : '&o=' + pack + keyPart);
+    + '&o=' + pack
+    + (kvPart ? kvPart + keyPart : keyPart);
   SHARE.link = url;
   if (box) box.value = keyPart ? url.replace(/&k=[^&]+/, '&k=••••••••••••') : url;
   SHARE.linkReady = true;
@@ -2438,39 +2478,77 @@ async function guestEnter(sid) {
     if (ws.offline) {
       GUEST.offline = ws;
       GUEST.sid = sid;
-      const q = new URLSearchParams(location.hash.replace(/^#/, ''));
-      const jid = q.get('j');
-      const o = q.get('o');
-      if (jid || o) {
-        GUEST.kvId = jid || '';
-        let oOk = false;
-        if (o) {
-          /* 链接里自带邀请，先把本地这一半走完，回执一定能生成 */
-          try {
-            const arr = await unpackMsgs(o);
-            for (const s of arr) ws.inject(s);
-            oOk = arr.length > 0;
-          } catch (e) {
-            $('#guestFrom').textContent = '邀请码不完整，让对方重新复制一次链接。';
-          }
-        }
-        if (jid) {
-          $('#guestFrom').textContent = '已进入房间，正在建立直连…';
-          try {
-            /* 链接里的邀请能用，就只把回执推上去；用不了才从信箱取对方那一半 */
-            await kvDriveGuest(ws, jid, !oOk);
-          } catch (e) {
-            $('#guestFrom').textContent = '自动连接失败，把你页面上的回执发回给对方即可。';
-          }
-        }
-      } else {
-        $('#guestFrom').textContent = '这条链接里没有邀请，让对方在共享页重新复制。';
-      }
+      await guestSeedLink(ws);
     }
     ws.send(JSON.stringify({ t: 'join', room: sid }));
   } catch (e) {
     $('#guestFrom').textContent = '连不上对方，可能他页面关了。';
     setPill('对方不在线', false);
+  }
+}
+
+/* 用链接里的东西把这一半握起来。
+   首次进门和断线重连都走这里 —— 手机锁屏/切网回来必须能手再握一次。 */
+async function guestSeedLink(ws) {
+  const q = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const jid = q.get('j');
+  const o = q.get('o');
+  if (!jid && !o) {
+    $('#guestFrom').textContent = '这条链接里没有邀请，让对方在共享页重新复制。';
+    return;
+  }
+  GUEST.kvId = jid || '';
+  let oOk = false;
+  /* 链接里的邀请可能是旧的（对方一轮一轮往下带人，每轮都会换新房间），
+     所以只要信箱还在，就先取信箱里的那一份；取不到才用链接自带的老邀请。 */
+  if (jid) {
+    try {
+      const cur = await kvGet(jid);
+      if (cur && cur.data && cur.data.a) {
+        const arr = await unpackMsgs(cur.data.a);
+        if (arr.length) { for (const s of arr) ws.inject(s); oOk = true; }
+      }
+    } catch (e) {}
+  }
+  if (!oOk && o) {
+    try {
+      const arr = await unpackMsgs(o);
+      for (const s of arr) ws.inject(s);
+      oOk = arr.length > 0;
+    } catch (e) {
+      $('#guestFrom').textContent = '邀请码不完整，让对方重新复制一次链接。';
+    }
+  }
+  if (!jid) return;
+  $('#guestFrom').textContent = oOk
+    ? '邀请已到手，正在把答复交回房间…'
+    : '已进入房间，正在等对方的那一半…';
+  try {
+    /* 链接里的邀请能用 → 手机只写一次就完事，不轮询、不吃额度；
+       邀请缺失/损坏才退回信箱里取对方那一半 */
+    const done = oOk ? await kvPushGuest(ws, jid) : (await kvDriveGuest(ws, jid, true), true);
+    if (done && oOk) {
+      setPill('答复已递回，等对方接上…', true);
+      /* 万一对方恰好在一轮换人的缝隙里，补递几次，多花几个请求换掉“一直转圈” */
+      let n = 0;
+      clearInterval(GUEST.repushTimer);
+      GUEST.repushTimer = setInterval(async () => {
+        const pc = RX.pc;
+        if ((pc && pc.connectionState === 'connected') || RX.gotBytes > 0 || n++ >= 4) {
+          clearInterval(GUEST.repushTimer);
+          GUEST.repushTimer = 0;
+          return;
+        }
+        try { await kvPushGuest(ws, jid); } catch (e) {}
+      }, 9000);
+    }
+    if (oOk && !done) {
+      $('#guestFrom').textContent = '自动交回没成功，把下面这段回执发回去就行。';
+      await showGuestEcho();
+    }
+  } catch (e) {
+    $('#guestFrom').textContent = '自动连接失败，把你页面上的回执发回给对方即可。';
+    await showGuestEcho();
   }
 }
 
@@ -2512,6 +2590,8 @@ function guestReconnect() {
       SRV.mode = 'guest'; SRV.role = 'b'; SRV.room = GUEST.sid;
       if (SRV.ws) { try { SRV.ws.close(); } catch {} SRV.ws = null; }
       const ws = await wsOpen();
+      /* 重连后必须把链接里的邀请重新握一遍，否则这一半永远是空的 —— 那就是一直转圈的根源 */
+      if (ws.offline) { GUEST.offline = ws; await guestSeedLink(ws); }
       ws.send(JSON.stringify({ t: 'join', room: GUEST.sid }));
       GUEST.tries++;
       shareLog('reconnect:joined');
@@ -2526,13 +2606,24 @@ function guestReconnect() {
 /* 用轮询盯链路状态，比事件更可靠（close() 不一定派发 connectionstatechange） */
 function guestArmReconnect() {
   clearInterval(GUEST.cTimer);
+  GUEST.discSince = 0;
   GUEST.cTimer = setInterval(() => {
     const pc = RX.pc;
     if (!pc) return;
     const s = pc.connectionState;
-    if (s === 'failed' || s === 'closed' || s === 'disconnected') {
+    if (s === 'connected') { GUEST.discSince = 0; return; }
+    if (s === 'failed' || s === 'closed') {
       clearInterval(GUEST.cTimer);
       guestReconnect();
+      return;
+    }
+    /* 手机切网、锁屏、地铁进隧道，多是自己缓回来。给 8 秒宽限，别一抖就推倒重来 */
+    if (s === 'disconnected') {
+      if (!GUEST.discSince) { GUEST.discSince = Date.now(); return; }
+      if (Date.now() - GUEST.discSince > 8000) {
+        clearInterval(GUEST.cTimer);
+        guestReconnect();
+      }
     }
   }, 1500);
 }
