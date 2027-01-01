@@ -1917,8 +1917,9 @@ function onPaired() {
 async function onRemoteSdp(sdp) {
   clearTimeout(SRV.fbTimer);
   if (SRV.role === 'b') {
-    if (SRV.answered) return;
+    if (SRV.answered) { window.__g4 = 'already-answered'; return; }
     SRV.answered = true;
+    window.__g4 = 'answering:' + String(sdp || '').length;
     try {
       const ans = await answerFromSdp(sdp);
       SRV.ws.send(JSON.stringify({ t: 'sdp', sdp: ans }));
@@ -1926,7 +1927,7 @@ async function onRemoteSdp(sdp) {
       if (SRV.ws && SRV.ws.offline) await showGuestEcho();
       startStats();
       waitP2POrFallback();
-    } catch (e) { setPill('建链失败：' + e.message, false); }
+    } catch (e) { setPill('建链失败：' + e.message, false); window.__g2 = 'ans:' + (e && e.message); window.__g3 = sdp ? String(sdp).slice(0, 120) : 'no-sdp'; }
   } else {
     try {
       await TX.pc.setRemoteDescription({ type: 'answer', sdp });
