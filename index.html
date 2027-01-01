@@ -866,6 +866,9 @@ async function onRxCtl(msg) {
       RX.mode = 'stream';
       RX.streams = m.files.map(() => null);
       RX.streamDone = m.files.map(() => 0);
+      RX.pend = m.files.map(() => null);
+      RX.next = m.files.map(() => 0);
+      RX.streamChain = m.files.map(() => null);
       for (const f of m.files) RX.bufs.push(null);
     } else {
       RX.mode = 'mem';
@@ -1002,7 +1005,8 @@ function swFinish(st) {
   if (!st || st.closed) return;
   st.closed = true;
   try { st.port.postMessage({ type: 'end' }); } catch (e) {}
-  setTimeout(() => { try { st.frame && st.frame.remove(); } catch (e) {} }, 8000);
+  /* 这个 iframe 正在承载下载，别急着删——删早了会把下载掐断，留一分钟让它自己收尾 */
+  setTimeout(() => { try { st.frame && st.frame.remove(); } catch (e) {} }, 60000);
 }
 
 function onChunk(buf) {
@@ -1022,18 +1026,32 @@ function onChunk(buf) {
     if (!RX.busy) drainWrites();
     if (PROFILE.pauseProto && !RX.pausedSent && RX.queued > PAUSE_AT) { RX.pausedSent = true; sendRxCtl({ k: 'pause' }); }
   } else if (RX.mode === 'stream') {
-    /* 帧头不能进文件：复制正文那份再交出去（原 buffer 留着不转移，避免破坏别的读取） */
+    /* 发送端是 3 条 unordered 通道并行发的，到达顺序是乱的。
+       写盘那次靠 position 对齐，不受影响；但下载器只能按顺序接管字节，
+       所以这里必须按 ci 重排，排到队头才往外吐。 */
     const body = new Uint8Array(data);
-    const f = RX.files[fi] || {};
-    (async () => {
-      let st = RX.streams[fi];
-      if (!st) { st = swOpen(f.name || 'file', f.size || 0); RX.streams[fi] = st; }
-      await swWait(st);
-      swPush(st, body.buffer);
-      RX.streamDone[fi] = (RX.streamDone[fi] || 0) + body.byteLength;
-      if (RX.streamDone[fi] >= (f.size || 0)) swFinish(st);   // 这个文件齐了，收尾让下载器落盘
-      if (RX.gotBytes >= RX.totalBytes) finalize();
-    })();
+    const fi2 = fi;
+    if (!RX.pend[fi2]) { RX.pend[fi2] = new Map(); RX.next[fi2] = 0; }
+    RX.pend[fi2].set(ci, body);
+    const f = RX.files[fi2] || {};
+    /* 同一个文件串成一条链，避免两个块同时进来抢着写 */
+    RX.streamChain[fi2] = (RX.streamChain[fi2] || Promise.resolve()).then(async () => {
+      let st = RX.streams[fi2];
+      if (!st) { st = swOpen(f.name || 'file', f.size || 0); RX.streams[fi2] = st; }
+      const m = RX.pend[fi2];
+      while (m.has(RX.next[fi2])) {
+        const b = m.get(RX.next[fi2]);
+        m.delete(RX.next[fi2]);
+        RX.next[fi2]++;
+        await swWait(st);
+        swPush(st, b.buffer);
+        RX.streamDone[fi2] = (RX.streamDone[fi2] || 0) + b.byteLength;
+      }
+      if (RX.streamDone[fi2] >= (f.size || 0)) swFinish(st);
+      /* 每个文件的块全部按序吐完，才算真的传完 */
+      const all = (RX.files || []).every((ff, i) => (RX.next[i] || 0) >= (ff.chunkCount || 0));
+      if (all && RX.gotBytes >= RX.totalBytes) finalize();
+    }).catch(e => { window.__rxStreamErr = String((e && e.message) || e); });
   } else {
     const f = RX.files[fi];
     RX.bufs[fi].set(ci, data);
