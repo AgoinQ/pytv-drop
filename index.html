@@ -271,18 +271,14 @@ a{color:var(--acc2)}
     <p class="hint" id="shareNote" style="margin-top:12px"></p>
   </div>
 
-  <div class="card" id="offlineBox" style="display:none">
-    <h3>密钥（只需填一次）</h3>
-    <p class="hint" style="margin-top:0">填一次就存在你这台电脑上，以后不用再填；它会跟着分享链接走，对方打开就能自动连上，不会出现在网页源码里。</p>
+  <div class="card" id="shareKeyBox">
+    <h3>密钥（只需填一次 · 先做这一步）</h3>
+    <p class="hint" style="margin-top:0">填一次就存在你这台电脑上，以后打开都不用再填。它会跟着分享链接走，对方打开自动连上；网页源码里没有它。</p>
     <div class="row">
       <input class="ip" id="shareKey" type="password" placeholder="粘贴仓库密钥" style="flex:1;min-width:0;max-width:none" />
       <button class="ghost" id="shareKeySave">记住</button>
     </div>
     <p class="hint" id="shareKeyTip"></p>
-    <h3 style="margin-top:18px">把对方的回执粘回来</h3>
-    <p class="hint" style="margin-top:0">对方打开链接后会看到一段回执，他把那段发给你，你粘在这里点一下就连上了。</p>
-    <textarea class="codebox" id="offlinePaste" placeholder="粘贴对方发回来的回执" style="min-height:70px"></textarea>
-    <div class="row" style="margin-top:8px"><button class="b" id="offlineGo">连上他</button></div>
   </div>
 
   <div class="card">
@@ -303,6 +299,13 @@ a{color:var(--acc2)}
         <p class="hint">同一个链接长期有效，你换素材、换密码都会立刻生效。</p>
       </li>
     </ol>
+  </div>
+
+  <div class="card" id="offlineBox" style="display:none">
+    <h3>兜底：把对方的回执粘回来</h3>
+    <p class="hint" style="margin-top:0">只有对方没能自动连上时才用。他打开链接会看到一段回执，发给你，你粘这里点一下就连上。</p>
+    <textarea class="codebox" id="offlinePaste" placeholder="粘贴对方发回来的回执" style="min-height:70px"></textarea>
+    <div class="row" style="margin-top:8px"><button class="b" id="offlineGo">连上他</button></div>
   </div>
 </section>
 
@@ -2063,7 +2066,15 @@ function shareStat(text, ok) {
 }
 
 /* ---------------- 共享屏 UI ---------------- */
-$('#goShare').onclick = () => { screen('share'); if (!$('#sharePass').value) $('#sharePass').value = localStorage.getItem('pizza.pass') || ''; };
+$('#goShare').onclick = () => {
+  screen('share');
+  if (!$('#sharePass').value) $('#sharePass').value = localStorage.getItem('pizza.pass') || '';
+  pickKey();
+  const kt = $('#shareKeyTip');
+  if (kt) kt.textContent = GH.token
+    ? '密钥已记住 ✔ 这一步不用再管，直接往下拖素材。'
+    : '只有这一步要你手动做一次：把仓库密钥粘进来，点「记住」。之后永远不用再填。';
+};
 $('#shareDrop').onclick = () => $('#shareInput').click();
 $('#shareInput').onchange = e => addShareFiles([...e.target.files]);
 ['dragenter', 'dragover'].forEach(t => $('#shareDrop').addEventListener(t, e => { e.preventDefault(); $('#shareDrop').classList.add('hot'); }));
@@ -2092,8 +2103,14 @@ function renderShareFiles() {
 $('#shareKeySave').onclick = async () => {
   saveKey($('#shareKey').value);
   $('#shareKey').value = '';
-  $('#shareKeyTip').textContent = GH.token ? '密钥已记住（只存在这台电脑，页面里没有）。' : '没填密钥：对方只能走下面「回执」那条路。';
-  if (SHARE.offline) { SHARE.linkReady = false; await refreshOfflineLink(); }
+  $('#shareKeyTip').textContent = GH.token ? '密钥已记住（只存在这台电脑和分享链接里，页面里没有）。' : '没填密钥：对方打开后只能手动回执一次。';
+  if (SHARE.offline) {
+    stopKv();                    // 先停旧轮询，免得重建时起两条
+    KVDRIVE.ok = false; KVDRIVE.live = false;
+    SHARE.linkReady = false;
+    await refreshOfflineLink();
+    shareLog('密钥已补上，链接已重建为自动连的短链 —— 重新点「复制链接」发给对方。');
+  }
 };
 
 $('#copyShareLink').onclick = async () => {
@@ -2317,7 +2334,6 @@ async function refreshOfflineLink() {
   if (kt) kt.textContent = GH.token
     ? '密钥已记住，只在你这台电脑和这条链接里（复制时才会带上真值）。'
     : '还没填密钥：填了对方打开就自动连；不填就得手动回执一次。';
-  if (ob) ob.style.display = '';
   setPill(KVDRIVE.live ? '房间已上线' : '等对方打开链接', true);
   shareStat(KVDRIVE.live
     ? '链接已就绪 —— 发给他就行，多数情况他打开就直接连上；没连上的话他会给你一段回执'
