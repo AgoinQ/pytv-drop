@@ -862,6 +862,20 @@ async function onRxCtl(msg) {
         RX.bufs.push(null);
       }
       RX.reuseNames = false;
+    } else if (await opfsReady()) {
+      /* 手机首选：先落到浏览器本地存储，收完再交给下载器。
+         写入是按位置定点写的，所以不怕乱序、不怕切后台、断了还能接着传。 */
+      RX.mode = 'opfs';
+      const dir = await opfsDir();
+      RX.opfsNames = [];
+      for (const f of m.files) {
+        const name = f.name || 'file';
+        const fh = await dir.getFileHandle(name, { create: true });
+        RX.handles.push(fh);
+        RX.writables.push(await fh.createWritable({ keepExistingData: true }));
+        RX.bufs.push(null);
+        RX.opfsNames.push(name);
+      }
     } else if (SWDL.ready) {
       /* 手机/没选文件夹：交给浏览器下载器。不攒内存、多大都能存，
          存到哪儿由系统「下载前询问保存位置」决定，不再受内存限制。 */
@@ -876,8 +890,11 @@ async function onRxCtl(msg) {
       RX.mode = 'mem';
       for (const f of m.files) { RX.writables.push(null); RX.bufs.push(new Map()); }
     }
-    $('#rMode').textContent = RX.mode === 'fsa' ? '直写磁盘' : (RX.mode === 'stream' ? '手机直存' : '先存内存');
-    if (RX.mode === 'stream') {
+    $('#rMode').textContent = RX.mode === 'fsa' ? '直写磁盘' : (RX.mode === 'opfs' ? '先存本地' : (RX.mode === 'stream' ? '边收边存' : '先存内存'));
+    if (RX.mode === 'opfs') {
+      const gt = $('#guestTip');
+      if (gt) gt.textContent = '先收到手机本地（断了能续传），收完自动交给浏览器的下载器保存。';
+    } else if (RX.mode === 'stream') {
       const gt = $('#guestTip');
       if (gt) gt.textContent = '文件由浏览器下载器保存，不占内存。想每次自己选文件夹：手机浏览器设置 → 下载 → 打开「下载前询问保存位置」。';
     } else if (RX.mode !== 'fsa') {
@@ -913,7 +930,7 @@ async function flushWrites() {
 /* 定期把缓冲真正写到磁盘并留一份可信位图：
    FSA 的写入只有 close 才保证落盘，不定时提交的话，页面一关/一崩就全丢。 */
 async function commitRound() {
-  if (RX.mode !== 'fsa' || RX.committing || RX.done || RX.finishing) return;
+  if ((RX.mode !== 'fsa' && RX.mode !== 'opfs') || RX.committing || RX.done || RX.finishing) return;
   if (RX.busy || RX.queue.length || !RX.writables.length) return;
   RX.committing = true;
   try {
@@ -931,7 +948,7 @@ async function commitRound() {
 
 /* 把"已经收到哪些块"记进 localStorage，断了能接着传 */
 function saveBits() {
-  if (RX.mode !== 'fsa' || !RX.bits.length) return;
+  if ((RX.mode !== 'fsa' && RX.mode !== 'opfs') || !RX.bits.length) return;
   const o = HAVE.all();
   let dirty = false;
   for (let i = 0; i < RX.files.length; i++) {
@@ -1011,6 +1028,49 @@ function swFinish(st) {
   setTimeout(() => { try { st.frame && st.frame.remove(); } catch (e) {} }, 60000);
 }
 
+/* ── 手机真正稳的收法：先落到浏览器自己的本地存储（OPFS），再从本地灌进下载器 ──
+   直接把"对方还在慢慢发"和"下载器正在收"绑在一起是很脆的：
+   2G 要传几分钟，中途锁屏/切后台，下载那条流一断，浏览器就判失败、前功尽弃。
+   OPFS 是按位置定点写的，乱序不怕、断线不怕、页面被杀也能接着传；
+   收完之后再从本地一口气写进下载器，那一步是读本地盘，几秒钟的事。 */
+async function opfsReady() {
+  try {
+    if (!navigator.storage || !navigator.storage.getDirectory) return false;
+    return true;
+  } catch (e) { return false; }
+}
+async function opfsDir() {
+  if (RX._opfsDir) return RX._opfsDir;
+  const root = await navigator.storage.getDirectory();
+  RX._opfsDir = await root.getDirectoryHandle('pzrecv', { create: true });
+  return RX._opfsDir;
+}
+
+/* 收完之后：把本地存储里的这个文件切片灌进 Service Worker 的水管 */
+async function serveFromOpfs(i) {
+  const f = RX.files[i] || {};
+  const nm = (RX.opfsNames && RX.opfsNames[i]) || f.name || 'file';
+  try {
+    const dir = await opfsDir();
+    const fh = await dir.getFileHandle(nm);
+    const file = await fh.getFile();
+    const st = swOpen(f.name || nm, file.size || f.size || 0);
+    const SLICE = 4 << 20;
+    let off = 0;
+    while (off < file.size) {
+      const buf = await file.slice(off, Math.min(off + SLICE, file.size)).arrayBuffer();
+      await swWait(st);
+      swPush(st, buf);
+      off += buf.byteLength;
+    }
+    swFinish(st);
+    return true;
+  } catch (e) {
+    window.__rxServeErr = String((e && e.message) || e);
+    return false;
+  }
+}
+
 function onChunk(buf) {
   const dv = new DataView(buf);
   const fi = dv.getUint32(0);
@@ -1022,7 +1082,7 @@ function onChunk(buf) {
   /* 位图只在"写盘成功"后才置位（见 drainWrites）：中断时没落盘的块必须重传，
      否则续传会以为已经收到、结果文件缺一截 */
 
-  if (RX.mode === 'fsa') {
+  if (RX.mode === 'fsa' || RX.mode === 'opfs') {
     RX.queued += data.byteLength;
     RX.queue.push([fi, ci, data]);
     if (!RX.busy) drainWrites();
@@ -1106,7 +1166,7 @@ async function finalize() {
       /* 每个文件在收到自己那一整份时就关过了，这里只是兜底 */
       for (const st of (RX.streams || [])) { if (st) swFinish(st); }
     }
-    if (RX.mode === 'fsa') {
+    if (RX.mode === 'fsa' || RX.mode === 'opfs') {
       await flushWrites();
       let guard = 0;
       while (RX.committing && guard++ < 300) await new Promise(r => setTimeout(r, 20));
@@ -1115,6 +1175,11 @@ async function finalize() {
         try { await Promise.race([w.close(), new Promise(r => setTimeout(r, 4000))]); } catch {}
       }
       RX.writables = []; RX.handles = [];
+      /* 手机路线：数据已经在本地存好了，这里再从本地灌进下载器（读本地盘，几秒的事） */
+      if (RX.mode === 'opfs' && SWDL.ready) {
+        $('#rDone').innerHTML = '<span class="tag">已收完，正在交给下载器…</span>';
+        for (let i = 0; i < (RX.files || []).length; i++) await serveFromOpfs(i);
+      }
     }
     for (const f of (RX.files || [])) HAVE.drop(f.name, f.size);   // 这个文件收全了，进度记录可以删
   } catch (e) {
@@ -1123,9 +1188,10 @@ async function finalize() {
     RX.done = true;
   }
 
-  if (RX.mode === 'fsa') {
+  if (RX.mode === 'fsa' || RX.mode === 'opfs') {
     const bad = RX.badBlocks ? RX.badBlocks.size : 0;
-    $('#rDone').innerHTML = `<span class="tag ok">已保存到 ${RX.dir ? RX.dir.name + '/' : '所选文件夹'}</span>`
+    const where = RX.dir ? RX.dir.name + '/' : '浏览器下载目录';
+    $('#rDone').innerHTML = `<span class="tag ok">已保存${RX.mode === 'opfs' ? '（手机本地收完 → 已交给下载器）' : '到 ' + where}</span>`
       + (bad ? `<span class="tag warn">其中 ${bad} 块写盘失败，请再拉一次补齐</span>` : '');
   } else {
     for (let i = 0; i < RX.files.length; i++) {
@@ -1157,7 +1223,7 @@ function tickRx() {
   RX.timer = setInterval(() => {
     const now = performance.now();
     /* 收尾阶段别再来一轮提交：会和 finalize 抢同一批写入句柄，两边互等，永远完不成 */
-    if (!RX.finishing && !RX.done && RX.mode === 'fsa' && now - (RX.lastSave || 0) > 6000) { RX.lastSave = now; commitRound(); }
+    if (!RX.finishing && !RX.done && (RX.mode === 'fsa' || RX.mode === 'opfs') && now - (RX.lastSave || 0) > 6000) { RX.lastSave = now; commitRound(); }
     const dt = (now - RX.lastT) / 1000;
     const db = RX.gotBytes - RX.lastB;
     RX.lastT = now; RX.lastB = RX.gotBytes;
@@ -2822,19 +2888,30 @@ async function guestDownload() {
   /* 此刻 init 还没到，RX.mode 还是默认值，不能拿它判断。
      按能力预判：选过文件夹 → 直写磁盘；有下载器 → 流式直存；都没有 → 只能攒内存。 */
   const willFsa = !!RX.dir && !!window.showDirectoryPicker;
-  const willStream = !willFsa && SWDL.ready;
-  /* 只有真的没路可走（连下载器都用不上）才拦；手机上现在是流式直存，多大都行 */
-  if (!willFsa && !willStream && tot > 900 * 1024 * 1024) {
+  const willOpfs = !willFsa && !!(navigator.storage && navigator.storage.getDirectory);
+  const willStream = !willFsa && !willOpfs && SWDL.ready;
+  /* 只有真的没路可走才拦：手机现在有本地存储（可续传）+ 下载器两条腿 */
+  if (!willFsa && !willOpfs && !willStream && tot > 900 * 1024 * 1024) {
     alert('选中的一共 ' + fmtB(tot) + '，这样下不了：\n'
-      + '这个浏览器既不支持写文件夹，也用不了下载器，只能先全攒进内存，' + fmtB(tot) + ' 一定撑爆。\n\n'
+      + '这个浏览器只能先全攒进内存，' + fmtB(tot) + ' 一定撑爆。\n\n'
       + '把这条链接发到电脑上打开，点「选择文件夹」，就能边收边写盘，断了还能接着传。');
     $('#guestTip').textContent = '大文件请换电脑打开这条链接。';
     return;
   }
+  if (willOpfs) {
+    /* 顺手看一眼空间，不够就提前说一声，别下了两个 G 才发现存不下 */
+    try {
+      const est = await navigator.storage.estimate();
+      if (est && est.quota && (est.quota - (est.usage || 0)) < tot * 1.1) {
+        $('#guestTip').textContent = '手机剩余存储可能不够放下这些，建议一次少挑几个，或先清点空间。';
+      }
+    } catch (e) {}
+  }
   GUEST.lastWant = idx.slice();   // 记下来：断了自动接着拉
   $('#guestTip').textContent = willFsa
     ? '开始传了，直接写到你选的文件夹，别关页面'
-    : (willStream ? '开始传了，文件会由浏览器下载器保存，别关页面' : '开始传了，别关页面');
+    : (willOpfs ? '开始传了：先存到手机本地，断了能续，收完自动交给下载器'
+      : (willStream ? '开始传了，文件会由浏览器下载器保存，别关页面' : '开始传了，别关页面'));
   $('#recvProg').style.display = '';
   await sendWant(idx);
 }
