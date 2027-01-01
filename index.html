@@ -728,7 +728,9 @@ const RX = {
 
 $('#pickDir').onclick = async () => {
   if (!window.showDirectoryPicker) {
-    alert('这个浏览器不能直接写文件夹（手机基本都是这样），所以大文件在这台上收不了。\n\n把同一条链接发到电脑上，用 Chrome / Edge 打开，就能选文件夹边收边写盘。');
+    alert('这台设备的浏览器不给你直接指定文件夹（手机基本都是这样）。\n\n'
+      + '不用选也能下：点「下载选中」，文件走浏览器下载器，边收边存、不吃内存。\n'
+      + '想每次自己挑存哪儿：在浏览器设置里搜「下载」，打开「下载前询问保存位置」，之后每次都会弹文件夹选择。');
     return;
   }
   try {
@@ -2817,8 +2819,12 @@ async function guestDownload() {
   const idx = [...GUEST.sel].sort((a, b) => a - b);
   if (!idx.length) { alert('先勾选要的文件'); return; }
   const tot = idx.reduce((s, i) => s + ((GUEST.files[i] || {}).size || 0), 0);
+  /* 此刻 init 还没到，RX.mode 还是默认值，不能拿它判断。
+     按能力预判：选过文件夹 → 直写磁盘；有下载器 → 流式直存；都没有 → 只能攒内存。 */
+  const willFsa = !!RX.dir && !!window.showDirectoryPicker;
+  const willStream = !willFsa && SWDL.ready;
   /* 只有真的没路可走（连下载器都用不上）才拦；手机上现在是流式直存，多大都行 */
-  if (RX.mode === 'mem' && tot > 900 * 1024 * 1024) {
+  if (!willFsa && !willStream && tot > 900 * 1024 * 1024) {
     alert('选中的一共 ' + fmtB(tot) + '，这样下不了：\n'
       + '这个浏览器既不支持写文件夹，也用不了下载器，只能先全攒进内存，' + fmtB(tot) + ' 一定撑爆。\n\n'
       + '把这条链接发到电脑上打开，点「选择文件夹」，就能边收边写盘，断了还能接着传。');
@@ -2826,7 +2832,9 @@ async function guestDownload() {
     return;
   }
   GUEST.lastWant = idx.slice();   // 记下来：断了自动接着拉
-  $('#guestTip').textContent = '开始传了，别关页面';
+  $('#guestTip').textContent = willFsa
+    ? '开始传了，直接写到你选的文件夹，别关页面'
+    : (willStream ? '开始传了，文件会由浏览器下载器保存，别关页面' : '开始传了，别关页面');
   $('#recvProg').style.display = '';
   await sendWant(idx);
 }
