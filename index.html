@@ -2306,7 +2306,9 @@ async function refreshOfflineLink() {
 
   const pack = await packMsgs(ws.out);
   const keyPart = GH.token ? '&k=' + GH.token : '';
-  const url = location.origin + location.pathname + '#r=' + SHARE.sid + '&o=' + pack + kvPart + keyPart;
+  /* 信箱通了就用短链（约 60 字，对方打开自动连）；没通才把邀请塞进链接兜底 */
+  const url = location.origin + location.pathname + '#r=' + SHARE.sid
+    + (kvPart ? kvPart + keyPart : '&o=' + pack + keyPart);
   if (box) box.value = url;
   SHARE.linkReady = true;
   const kt = $('#shareKeyTip');
