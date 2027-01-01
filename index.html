@@ -984,14 +984,23 @@ async function finalize() {
   RX.finishing = true;
   clearInterval(RX.timer);
   /* 先把所有写入落盘并 close，再宣布完成——顺序反了会让用户拿到半截文件 */
-  if (RX.mode === 'fsa') {
-    await flushWrites();
-    while (RX.committing) await new Promise(r => setTimeout(r, 20));
-    for (const w of RX.writables) { try { await w.close(); } catch {} }
-    RX.writables = []; RX.handles = [];
+  try {
+    if (RX.mode === 'fsa') {
+      await flushWrites();
+      let guard = 0;
+      while (RX.committing && guard++ < 300) await new Promise(r => setTimeout(r, 20));
+      for (const w of (RX.writables || [])) {
+        /* close 偶发一直不 resolve，绝不能让它把整个收尾卡死在这儿 */
+        try { await Promise.race([w.close(), new Promise(r => setTimeout(r, 4000))]); } catch {}
+      }
+      RX.writables = []; RX.handles = [];
+    }
+    for (const f of (RX.files || [])) HAVE.drop(f.name, f.size);   // 这个文件收全了，进度记录可以删
+  } catch (e) {
+    window.__rxFinErr = String((e && e.message) || e);
+  } finally {
+    RX.done = true;
   }
-  for (const f of RX.files) HAVE.drop(f.name, f.size);   // 这个文件收全了，进度记录可以删
-  RX.done = true;
 
   if (RX.mode === 'fsa') {
     const bad = RX.badBlocks ? RX.badBlocks.size : 0;
@@ -1026,7 +1035,8 @@ function tickRx() {
   clearInterval(RX.timer);
   RX.timer = setInterval(() => {
     const now = performance.now();
-    if (RX.mode === 'fsa' && now - (RX.lastSave || 0) > 6000) { RX.lastSave = now; commitRound(); }
+    /* 收尾阶段别再来一轮提交：会和 finalize 抢同一批写入句柄，两边互等，永远完不成 */
+    if (!RX.finishing && !RX.done && RX.mode === 'fsa' && now - (RX.lastSave || 0) > 6000) { RX.lastSave = now; commitRound(); }
     const dt = (now - RX.lastT) / 1000;
     const db = RX.gotBytes - RX.lastB;
     RX.lastT = now; RX.lastB = RX.gotBytes;
