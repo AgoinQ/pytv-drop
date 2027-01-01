@@ -816,10 +816,10 @@ async function onRxCtl(msg) {
   if (m.k === 'init') {
     /* 换轮之前先把上一轮收尾：队列写完 → close 提交（不 close 的话浏览器会把这段丢掉），
        位图才算数，否则续传会以为"已经有了"，结果文件缺一大截 */
-    if (RX.mode === 'fsa') {
+    if (RX.mode === 'fsa' || RX.mode === 'opfs') {
       await flushWrites();
       while (RX.committing) await new Promise(r => setTimeout(r, 20));
-      for (const w of RX.writables) { try { await w.close(); } catch {} }
+      for (const w of (RX.writables || [])) { try { await w.close(); } catch {} }
       saveBits();   // 此刻数据已真正落盘，位图才可信（在重置 RX.bits 之前保存）
     }
 
@@ -948,7 +948,7 @@ async function commitRound() {
 
 /* 把"已经收到哪些块"记进 localStorage，断了能接着传 */
 function saveBits() {
-  if ((RX.mode !== 'fsa' && RX.mode !== 'opfs') || !RX.bits.length) return;
+  if ((RX.mode !== 'fsa' && RX.mode !== 'opfs') || !RX.bits || !RX.bits.length) return;
   const o = HAVE.all();
   let dirty = false;
   for (let i = 0; i < RX.files.length; i++) {
