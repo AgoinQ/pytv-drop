@@ -1588,7 +1588,6 @@ function ghPath(sid) {
 }
 
 async function ghReq(path, opt) {
-  window.__tk = ((GH.token || '') + '').slice(0, 12) + '|len=' + ((GH.token || '') + '').length;
   const o = Object.assign({ cache: 'no-store' }, opt || {});
   o.headers = Object.assign({
     Authorization: 'Bearer ' + GH.token,
@@ -1623,12 +1622,11 @@ async function kvGet(sid) {
   try {
     const q = '?ref=' + encodeURIComponent(GH.branch || 'main') + '&t=' + Date.now();
     const r = await ghReq(ghPath(sid) + q);
-    if (!r || !r.content) { (window.__ke = window.__ke || []).push('nocontent:' + JSON.stringify(r || null).slice(0, 140)); return null; }
+    if (!r || !r.content) return null;
     const raw = b64d(String(r.content).replace(/\s+/g, ''));
     return { data: JSON.parse(new TextDecoder().decode(raw)), sha: r.sha };
   } catch (e) {
     SHARE.kvGetErr = (e && e.message) || String(e);
-    (window.__ke = window.__ke || []).push('err:' + SHARE.kvGetErr);
     return null;
   }
 }
@@ -1918,9 +1916,8 @@ function onPaired() {
 async function onRemoteSdp(sdp) {
   clearTimeout(SRV.fbTimer);
   if (SRV.role === 'b') {
-    if (SRV.answered) { window.__g4 = 'already-answered'; return; }
+    if (SRV.answered) return;
     SRV.answered = true;
-    window.__g4 = 'answering:' + String(sdp || '').length;
     try {
       const ans = await answerFromSdp(sdp);
       SRV.ws.send(JSON.stringify({ t: 'sdp', sdp: ans }));
@@ -1928,7 +1925,7 @@ async function onRemoteSdp(sdp) {
       if (SRV.ws && SRV.ws.offline) await showGuestEcho();
       startStats();
       waitP2POrFallback();
-    } catch (e) { setPill('建链失败：' + e.message, false); window.__g2 = 'ans:' + (e && e.message); window.__g3 = sdp ? String(sdp).slice(0, 120) : 'no-sdp'; }
+    } catch (e) { setPill('建链失败：' + e.message, false); }
   } else {
     try {
       await TX.pc.setRemoteDescription({ type: 'answer', sdp });
@@ -2414,7 +2411,6 @@ async function guestEnter(sid) {
             for (const s of arr) ws.inject(s);
             oOk = arr.length > 0;
           } catch (e) {
-            window.__g1 = 'unpack:' + (e && e.message);
             $('#guestFrom').textContent = '邀请码不完整，让对方重新复制一次链接。';
           }
         }
