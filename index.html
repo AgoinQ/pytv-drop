@@ -1740,10 +1740,11 @@ async function unpackMsgs(pack) {
   return Array.isArray(arr) ? arr : [];
 }
 
-/* 建一条信令：先试公共 MQTT（延迟低、无配额），失败就退到离线握手 */
+/* 建一条信令：本机有中继就用（最快），否则直接走链接 + 信箱，不再空等公共 broker */
 async function connectLink(sid, role, onmsg, onclose) {
   const hasKv = /[#&]j=/.test(location.hash);
-  if (!hasKv && SIG_FORCE !== 'off' && SIG_FORCE !== 'kv' && SIG_FORCE !== 'ntfy') {
+  const localRelay = SIG_FORCE === 'ws' || (SRV.on && SIG_FORCE !== 'kv' && SIG_FORCE !== 'off' && SIG_FORCE !== 'ntfy');
+  if (!hasKv && localRelay) {
     const m = new MqttLink(sid, role);
     m.onmessage = onmsg || null; m.onclose = onclose || null;
     try { await m.connect(); return m; }
