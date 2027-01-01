@@ -2097,7 +2097,7 @@ $('#shareKeySave').onclick = async () => {
 };
 
 $('#copyShareLink').onclick = async () => {
-  await copyText($('#shareLink').value);
+  await copyText(SHARE.link || $('#shareLink').value);
   $('#copyShareLink').textContent = '已复制';
   setTimeout(() => $('#copyShareLink').textContent = '复制链接', 1200);
 };
@@ -2309,11 +2309,13 @@ async function refreshOfflineLink() {
   /* 信箱通了就用短链（约 60 字，对方打开自动连）；没通才把邀请塞进链接兜底 */
   const url = location.origin + location.pathname + '#r=' + SHARE.sid
     + (kvPart ? kvPart + keyPart : '&o=' + pack + keyPart);
-  if (box) box.value = url;
+  SHARE.link = url;
+  if (box) box.value = keyPart ? url.replace(/&k=[^&]+/, '&k=••••••••••••') : url;
   SHARE.linkReady = true;
+  if (ob) ob.style.display = KVDRIVE.live ? 'none' : '';
   const kt = $('#shareKeyTip');
   if (kt) kt.textContent = GH.token
-    ? '密钥已记住（只存在这台电脑，页面里没有）。链接带着它，对方打开就自动连。'
+    ? '密钥已记住，只在你这台电脑和这条链接里（复制时才会带上真值）。'
     : '还没填密钥：填了对方打开就自动连；不填就得手动回执一次。';
   if (ob) ob.style.display = '';
   setPill(KVDRIVE.live ? '房间已上线' : '等对方打开链接', true);
