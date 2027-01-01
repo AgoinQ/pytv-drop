@@ -973,6 +973,10 @@ async function drainWrites() {
     if (RX.gotChunks >= RX.totalChunks && RX.queue.length === 0) { await finalize(); }
   }
   RX.busy = false;
+  /* 收尾兜底：最后一个块可能正好落在「队列刚空、busy 还没复位」的缝里，
+     上面 onChunk 的 if(!RX.busy) 接不住它，循环也已经退出 —— 不补这一刀会永远不完成。 */
+  if (RX.queue.length) { drainWrites(); return; }
+  if (RX.gotChunks >= RX.totalChunks && !RX.done) { await finalize(); }
 }
 
 async function finalize() {
