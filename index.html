@@ -860,14 +860,24 @@ async function onRxCtl(msg) {
         RX.bufs.push(null);
       }
       RX.reuseNames = false;
+    } else if (SWDL.ready) {
+      /* 手机/没选文件夹：交给浏览器下载器。不攒内存、多大都能存，
+         存到哪儿由系统「下载前询问保存位置」决定，不再受内存限制。 */
+      RX.mode = 'stream';
+      RX.streams = m.files.map(() => null);
+      RX.streamDone = m.files.map(() => 0);
+      for (const f of m.files) RX.bufs.push(null);
     } else {
       RX.mode = 'mem';
       for (const f of m.files) { RX.writables.push(null); RX.bufs.push(new Map()); }
     }
-    $('#rMode').textContent = RX.mode === 'fsa' ? '直写磁盘' : '先存内存';
-    if (RX.mode !== 'fsa') {
+    $('#rMode').textContent = RX.mode === 'fsa' ? '直写磁盘' : (RX.mode === 'stream' ? '手机直存' : '先存内存');
+    if (RX.mode === 'stream') {
       const gt = $('#guestTip');
-      if (gt) gt.textContent = '这个浏览器不能直接写文件夹（手机基本都是这样）：只适合收小文件，大文件请换电脑打开同一条链接。';
+      if (gt) gt.textContent = '文件由浏览器下载器保存，不占内存。想每次自己选文件夹：手机浏览器设置 → 下载 → 打开「下载前询问保存位置」。';
+    } else if (RX.mode !== 'fsa') {
+      const gt = $('#guestTip');
+      if (gt) gt.textContent = '这个浏览器连下载器都用不上：只适合收小文件，大文件请换电脑打开同一条链接。';
     }
     RX.startedAt = performance.now(); RX.lastT = RX.startedAt;
 
@@ -928,6 +938,73 @@ function saveBits() {
   if (dirty) HAVE.save(o);
 }
 
+/* ── 手机落盘：把数据流直接交给浏览器下载器 ────────────────────────
+   安卓/iOS 都不给网页直接写文件夹（showDirectoryPicker 没有），
+   但浏览器下载器本身不占内存、能存任意大小，存哪儿由系统设置决定：
+   Chrome 设置 → 下载 → 打开「下载前询问保存位置」，每次就会让你选文件夹。
+   做法是挂一个 Service Worker 当水管：页面把块推进去，它吐成一个下载响应。 */
+const SWDL = { ready: false, err: '', reg: null };
+let SWP = null;      // 注册的 Promise：进门前等它一下，确保清单到达时已经能直存
+
+async function swInit() {
+  if (!('serviceWorker' in navigator)) { SWDL.err = 'no-sw'; return false; }
+  if (location.protocol !== 'https:' && location.hostname !== 'localhost') { SWDL.err = 'not-secure'; return false; }
+  try {
+    SWDL.reg = await navigator.serviceWorker.register('sw.js', { scope: './' });
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) {
+      await new Promise(r => {
+        const t = setTimeout(r, 3000);
+        navigator.serviceWorker.addEventListener('controllerchange', () => { clearTimeout(t); r(); }, { once: true });
+      });
+    }
+    SWDL.ready = !!navigator.serviceWorker.controller;
+    if (!SWDL.ready) SWDL.err = 'no-controller';
+  } catch (e) {
+    SWDL.err = String((e && e.message) || e).slice(0, 40);
+  }
+  return SWDL.ready;
+}
+
+function swOpen(name, size) {
+  const id = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const ch = new MessageChannel();
+  const st = { id, port: ch.port1, inflight: 0, waiters: [], closed: false, err: '', name, size };
+  ch.port1.onmessage = (e) => {
+    const m = e.data || {};
+    if (m.type === 'ok') {
+      st.inflight--;
+      if (st.inflight < 4 && st.waiters.length) st.waiters.shift()();
+    }
+  };
+  navigator.serviceWorker.controller.postMessage({ type: 'dl-open', id, name, size }, [ch.port2]);
+  /* 用隐藏 iframe 去请求那个被 SW 拦下的地址，浏览器会把响应当成一次下载 */
+  const fr = document.createElement('iframe');
+  fr.style.display = 'none';
+  fr.setAttribute('aria-hidden', 'true');
+  fr.src = 'sw-dl?id=' + encodeURIComponent(id);
+  document.body.appendChild(fr);
+  st.frame = fr;
+  return st;
+}
+
+async function swWait(st) {
+  if (st.inflight >= 4) await new Promise(r => st.waiters.push(r));
+}
+
+function swPush(st, buf) {
+  if (!st || st.closed || st.err) return;
+  st.inflight++;
+  try { st.port.postMessage({ type: 'chunk', buf }, [buf]); } catch (e) { st.err = String(e.message || e); st.inflight--; }
+}
+
+function swFinish(st) {
+  if (!st || st.closed) return;
+  st.closed = true;
+  try { st.port.postMessage({ type: 'end' }); } catch (e) {}
+  setTimeout(() => { try { st.frame && st.frame.remove(); } catch (e) {} }, 8000);
+}
+
 function onChunk(buf) {
   const dv = new DataView(buf);
   const fi = dv.getUint32(0);
@@ -944,6 +1021,19 @@ function onChunk(buf) {
     RX.queue.push([fi, ci, data]);
     if (!RX.busy) drainWrites();
     if (PROFILE.pauseProto && !RX.pausedSent && RX.queued > PAUSE_AT) { RX.pausedSent = true; sendRxCtl({ k: 'pause' }); }
+  } else if (RX.mode === 'stream') {
+    /* 帧头不能进文件：复制正文那份再交出去（原 buffer 留着不转移，避免破坏别的读取） */
+    const body = new Uint8Array(data);
+    const f = RX.files[fi] || {};
+    (async () => {
+      let st = RX.streams[fi];
+      if (!st) { st = swOpen(f.name || 'file', f.size || 0); RX.streams[fi] = st; }
+      await swWait(st);
+      swPush(st, body.buffer);
+      RX.streamDone[fi] = (RX.streamDone[fi] || 0) + body.byteLength;
+      if (RX.streamDone[fi] >= (f.size || 0)) swFinish(st);   // 这个文件齐了，收尾让下载器落盘
+      if (RX.gotBytes >= RX.totalBytes) finalize();
+    })();
   } else {
     const f = RX.files[fi];
     RX.bufs[fi].set(ci, data);
@@ -992,6 +1082,10 @@ async function finalize() {
   clearInterval(RX.timer);
   /* 先把所有写入落盘并 close，再宣布完成——顺序反了会让用户拿到半截文件 */
   try {
+    if (RX.mode === 'stream') {
+      /* 每个文件在收到自己那一整份时就关过了，这里只是兜底 */
+      for (const st of (RX.streams || [])) { if (st) swFinish(st); }
+    }
     if (RX.mode === 'fsa') {
       await flushWrites();
       let guard = 0;
@@ -2472,6 +2566,7 @@ async function guestEnter(sid) {
   GUEST.sid = sid;
   pickKey();
   SRV.mode = 'guest';
+  if (SWP) { try { await SWP; } catch (e) {} }   // 等下载器就绪再握手，不然清单到了还只能攒内存
   $('#guestCard').style.display = '';
   $('#rStep2').style.display = 'none';
   $('#rStep3').style.display = 'none';
@@ -2704,13 +2799,12 @@ async function guestDownload() {
   const idx = [...GUEST.sel].sort((a, b) => a - b);
   if (!idx.length) { alert('先勾选要的文件'); return; }
   const tot = idx.reduce((s, i) => s + ((GUEST.files[i] || {}).size || 0), 0);
-  /* 手机浏览器基本都不给写文件夹，只能先把整包攒进内存再吐出来。
-     1G 以上的文件必然撑爆 —— 与其转半天然后白屏，不如现在就说清楚该换哪台机器。 */
-  if (RX.mode !== 'fsa' && tot > 1200 * 1024 * 1024) {
+  /* 只有真的没路可走（连下载器都用不上）才拦；手机上现在是流式直存，多大都行 */
+  if (RX.mode === 'mem' && tot > 900 * 1024 * 1024) {
     alert('选中的一共 ' + fmtB(tot) + '，这样下不了：\n'
-      + '手机浏览器不能直接写文件夹，只能先全攒进内存再下载，' + fmtB(tot) + ' 一定撑爆。\n\n'
+      + '这个浏览器既不支持写文件夹，也用不了下载器，只能先全攒进内存，' + fmtB(tot) + ' 一定撑爆。\n\n'
       + '把这条链接发到电脑上打开，点「选择文件夹」，就能边收边写盘，断了还能接着传。');
-    $('#guestTip').textContent = '大文件请换电脑打开这条链接：手机不能直接写文件夹。';
+    $('#guestTip').textContent = '大文件请换电脑打开这条链接。';
     return;
   }
   GUEST.lastWant = idx.slice();   // 记下来：断了自动接着拉
@@ -2765,6 +2859,7 @@ async function sendWant(idx) {
    链接直开：#s=<连接码> 自动跳到接收页并生成应答码
    ============================================================ */
 (async () => {
+  SWP = swInit();      // 后台注册下载器，等对方输完密码时早就好了
   const h = location.hash;
   if (h.startsWith('#r=')) {
     const hp = new URLSearchParams(h.replace(/^#/, ''));
