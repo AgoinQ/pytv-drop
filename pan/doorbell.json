@@ -1,10 +1,10 @@
 {
     "proto":  "PDP/1",
-    "beat":  1798857642200,
-    "startedAt":  1798857635993,
+    "beat":  1798857838053,
+    "startedAt":  1798857838056,
     "host":  "Q",
-    "files":  0,
-    "bytes":  0,
+    "files":  3,
+    "bytes":  10485760,
     "doors":  [
                   {
                       "kind":  "v6",
