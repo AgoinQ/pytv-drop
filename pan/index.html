@@ -131,6 +131,7 @@ if (/MicroMessenger/i.test(navigator.userAgent)) {
 }
 
 /* 自检：这台设备的网络有没有 IPv6。直连门只认 IPv6，没有就点不开 —— 先把原因说清楚 */
+let NET_V6 = null;
 function probeV6() {
   const tries = [
     ['https://api6.ipify.org/?f=json', 'cors'],
@@ -156,6 +157,7 @@ function probeV6() {
 }
 
 probeV6().then(v6 => {
+  NET_V6 = v6;
   const bar = document.getElementById('netTip');
   if (!bar) return;
   if (v6) {
@@ -225,7 +227,7 @@ function go(base, keepPass) {
     selfHelp.className = 'hint';
     selfHelp.innerHTML = '<summary>打不开？点这里看三步办法</summary>'
       + '① 别在微信里点：右上角「···」→「在浏览器打开」<br>'
-      + '② 关掉 WiFi，改用 4G / 5G 流量把本页重新打开一次（手机流量才有 IPv6，家里路由器大多没开）<br>'
+      + '② 手机浏览器不认方括号 IPv6 地址（会当成搜索词）→ 直接点「公网 IPv4」那道门，或把 <b>http://112.240.78.188:8710</b> 手动输进地址栏<br>'
       + '③ 还不行就把这一屏截图发给台长，注明手机型号、用的是流量还是 WiFi';
     doors.forEach(d => {
       const kind = d.kind === 'v6' ? '公网直连' : d.kind === 'lan' ? '同一 WiFi' : d.kind === 'ipv4' ? '公网 IPv4' : '备用通道';
@@ -254,9 +256,15 @@ function go(base, keepPass) {
     $('#doorsCard').appendChild(selfHelp);
   }
 
-  const primary = (doors.find(d => d.kind === 'v6') || doors[0] || {}).base || '';
-  $('#enter').disabled = !primary;
-  $('#enter').onclick = () => { if (primary) go(primary); };
+  const v6Door = doors.find(d => d.kind === 'v6');
+  const v4Door = doors.find(d => d.kind === 'ipv4');
+  const pickBest = () => {
+    // 这台设备没 IPv6 就一律走 IPv4，绝不再把方括号地址甩给手机浏览器
+    if (NET_V6 === false) return (v4Door || doors[0] || {}).base || '';
+    return (v6Door || v4Door || doors[0] || {}).base || '';
+  };
+  $('#enter').disabled = !doors.length;
+  $('#enter').onclick = () => { const u = pickBest(); if (u) go(u); };
 
   $('#copy').onclick = async () => {
     const u = location.origin + location.pathname;
@@ -266,7 +274,7 @@ function go(base, keepPass) {
 
   SAVED = localStorage.getItem(PASS_KEY) || '';
   if (SAVED) $('#pass').value = SAVED;
-  $('#pass').addEventListener('keydown', e => { if (e.key === 'Enter' && primary) go(primary); });
+  $('#pass').addEventListener('keydown', e => { if (e.key === 'Enter') { const u = pickBest(); if (u) go(u); } });
 })();
 </script>
 </body>
