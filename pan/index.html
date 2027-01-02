@@ -48,6 +48,8 @@ input[type=password]:focus{border-color:var(--org)}
 .door .stat.bad{color:#c97575}
 .hint{margin-top:10px;padding:10px 12px;border-radius:12px;background:#FFF7E9;color:#6d5b43;font-size:12.5px;line-height:1.75}
 .hint b{color:#8a5a2b}
+.hint summary{cursor:pointer;font-weight:600;color:#8a5a2b;outline:none}
+.hint[open] summary{margin-bottom:6px}
 .foot{text-align:center;color:#5d6676;font-size:11.5px;margin-top:18px;line-height:1.7}
 </style>
 </head>
@@ -169,29 +171,30 @@ function go(base, keepPass) {
   if (doors.length) {
     $('#doorsCard').classList.remove('hide');
     const box = $('#doors'); box.innerHTML = '';
-    let doneN = 0; let okV6 = false; let okAny = false;
-    const afterProbe = () => {
-      if (okAny || document.getElementById('selfHelp')) return;
-      const el = document.createElement('div');
-      el.id = 'selfHelp';
-      el.className = 'hint';
-      el.innerHTML = '<b>三条门都不通？按这个顺序试</b><br>'
-        + '① 别在微信里点，点右上角「···」→「在浏览器打开」<br>'
-        + '② 关掉 WiFi，用 4G / 5G 流量把本页重新打开一次（手机流量才有 IPv6，家里路由器多半没有）<br>'
-        + '③ 还是不通，就把这一屏截图发给台长，写清手机是啥型号、用的流量还是 WiFi';
-      $('#doorsCard').appendChild(el);
-    };
-    doors.forEach((d, i) => {
+    const isHttps = location.protocol === 'https:';
+    let doneN = 0;
+    const selfHelp = document.createElement('details');
+    selfHelp.id = 'selfHelp';
+    selfHelp.className = 'hint';
+    selfHelp.innerHTML = '<summary>打不开？点这里看三步办法</summary>'
+      + '① 别在微信里点：右上角「···」→「在浏览器打开」<br>'
+      + '② 关掉 WiFi，改用 4G / 5G 流量把本页重新打开一次（手机流量才有 IPv6，家里路由器大多没开）<br>'
+      + '③ 还不行就把这一屏截图发给台长，注明手机型号、用的是流量还是 WiFi';
+    doors.forEach(d => {
       const kind = d.kind === 'v6' ? '公网直连' : d.kind === 'lan' ? '同一 WiFi' : d.kind === 'ipv4' ? '公网 IPv4' : '备用通道';
       const cls = d.kind === 'v6' ? 'v6' : d.kind === 'lan' ? 'lan' : '';
       const row = document.createElement('div');
       row.className = 'door';
-      row.innerHTML = `<span class="ip">${String(d.base).replace(/^https?:\/\//, '')}</span><span class="tag ${cls}">${kind}</span><span class="stat">检测中</span>`;
+      row.innerHTML = `<span class="ip">${String(d.base).replace(/^https?:\/\//, '')}</span><span class="tag ${cls}">${kind}</span><span class="stat">点开试</span>`;
       const stat = row.querySelector('.stat');
       row.onclick = () => go(d.base);
       box.appendChild(row);
+      doneN++;
+      // HTTPS 页面去探 http:// 的门会被浏览器当混合内容拦掉，探了也是假的，直接让成员点开试
+      if (isHttps && !/^https:/i.test(String(d.base))) return;
       const ac = new AbortController();
       const timer = setTimeout(() => ac.abort(), 5000);
+      stat.textContent = '检测中';
       fetch(d.base + '/api/ping', { mode: 'cors', cache: 'no-store', signal: ac.signal })
         .then(r => (r.ok ? '通' : '不通'))
         .catch(() => '不通')
@@ -199,11 +202,9 @@ function go(base, keepPass) {
           clearTimeout(timer);
           stat.textContent = t;
           stat.className = 'stat ' + (t === '通' ? 'ok' : 'bad');
-          doneN++;
-          if (t === '通') { okAny = true; if (d.kind === 'v6') okV6 = true; }
-          if (doneN === doors.length) afterProbe();
         });
     });
+    $('#doorsCard').appendChild(selfHelp);
   }
 
   const primary = (doors.find(d => d.kind === 'v6') || doors[0] || {}).base || '';
