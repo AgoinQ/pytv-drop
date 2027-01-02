@@ -100,10 +100,10 @@ input[type=password]:focus{border-color:var(--org)}
   <div class="card">
     <h2 style="margin:0 0 8px">点了没反应 / 一直转圈？</h2>
     <p class="sub" style="margin:0">
-      「公网直连」那道门要求你手机自己拿到 IPv6。<br>
-      · 连着别人的 WiFi（学校、店里、别人家）多半没有 IPv6 → 切成 4G/5G 流量再点一次<br>
+      换一道门点就行，素材是同一份，不用管是哪条线。<br>
+      · 手机没有 IPv6（用流量、连着别人的 WiFi 都可能没有）→ 点<b>「公网 IPv4」</b>那道门，稳<br>
       · 跟发素材的人在同一个路由器下 → 点「同一 WiFi」那道门，最快最稳<br>
-      · 两种都进不去 → 让发素材的人重开一次台，或让他加一条隧道门
+      · 全都不行 → 让发素材的人重开一次台
     </p>
   </div>
 
@@ -160,13 +160,11 @@ probeV6().then(v6 => {
   if (!bar) return;
   if (v6) {
     bar.className = 'netbar ok';
-    bar.innerHTML = '<b>你这台设备能直连（有 IPv6）</b>，点下面的门就行：输一次口令，勾自己要的包。';
+    bar.innerHTML = '<b>你这台设备能直连</b>，点下面任意一道门都行：输一次口令，勾自己要的包。';
   } else {
-    bar.className = 'netbar';
-    bar.innerHTML = '<b>你这会儿的网络是 IPv4，点不开直连门。</b><br>'
-      + '办法一：关掉 WiFi，改用 <b>4G / 5G 流量</b>把这个网页重新打开一次，就能进。<br>'
-      + '办法二：想在电脑上慢慢下，手机开热点给电脑连，电脑也能进。<br>'
-      + '这项自检偶尔会误判，直接点下面的门试一下也没坏处。';
+    bar.className = 'netbar ok';
+    bar.innerHTML = '<b>能进，别担心。</b>你这台设备没有 IPv6，那就点 <b>「公网 IPv4」</b> 那道门，一样能进、一样能下。<br>'
+      + '这道门走的是家里宽带的上传，速度取决于家里网，跟你的手机网络无关。';
   }
 });
 
@@ -201,8 +199,7 @@ function go(base, keepPass) {
 
   const fresh = Date.now() - (BELL.beat || 0) < 12 * 60 * 1000;
   const doors = (BELL.doors || []).map(x => typeof x === 'string' ? { base: x, kind: 'door' } : x)
-    .filter(d => d.base)
-    .filter(d => d.kind !== 'ipv4');   // 家里宽带的公网 IPv4 入站没开，这条门点了只会空转，先不给成员看
+    .filter(d => d.base);
 
   $('#dot').className = 'dot ' + (fresh ? 'ok' : 'warn');
   $('#stxt').textContent = fresh
