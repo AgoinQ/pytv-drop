@@ -227,10 +227,10 @@ function go(base, keepPass) {
     selfHelp.className = 'hint';
     selfHelp.innerHTML = '<summary>打不开？点这里看三步办法</summary>'
       + '① 别在微信里点：右上角「···」→「在浏览器打开」<br>'
-      + '② 手机浏览器不认方括号 IPv6 地址（会当成搜索词）→ 直接点「公网 IPv4」那道门，或把 <b>http://112.240.78.188:8710</b> 手动输进地址栏<br>'
+      + '② 还打不开就点「公网 IPv4」那道门，或把 <b>http://112.240.78.188:8710</b> 手动输进地址栏<br>'
       + '③ 还不行就把这一屏截图发给台长，注明手机型号、用的是流量还是 WiFi';
     doors.forEach(d => {
-      const kind = d.kind === 'v6' ? '公网直连' : d.kind === 'lan' ? '同一 WiFi' : d.kind === 'ipv4' ? '公网 IPv4' : '备用通道';
+      const kind = d.kind === 'v6' ? '快线 · IPv6' : d.kind === 'lan' ? '同一 WiFi' : d.kind === 'ipv4' ? '公网 IPv4' : '备用通道';
       const cls = d.kind === 'v6' ? 'v6' : d.kind === 'lan' ? 'lan' : '';
       const row = document.createElement('div');
       row.className = 'door';
@@ -259,9 +259,10 @@ function go(base, keepPass) {
   const v6Door = doors.find(d => d.kind === 'v6');
   const v4Door = doors.find(d => d.kind === 'ipv4');
   const pickBest = () => {
-    // 这台设备没 IPv6 就一律走 IPv4，绝不再把方括号地址甩给手机浏览器
-    if (NET_V6 === false) return (v4Door || doors[0] || {}).base || '';
-    return (v6Door || v4Door || doors[0] || {}).base || '';
+    // 默认走 IPv4 公网门：任何网络、任何浏览器都能开，先保证进得去
+    if (v4Door) return v4Door.base;
+    if (NET_V6 === false) return (doors[0] || {}).base || '';
+    return (v6Door || doors[0] || {}).base || '';
   };
   $('#enter').disabled = !doors.length;
   $('#enter').onclick = () => { const u = pickBest(); if (u) go(u); };
