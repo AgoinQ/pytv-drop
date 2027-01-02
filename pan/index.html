@@ -49,6 +49,10 @@ input[type=password]:focus{border-color:var(--org)}
 <body>
 <div class="wrap">
 
+  <div id="wxTip" style="display:none;margin:0 0 14px;padding:11px 14px;border-radius:12px;background:#3a2410;border:1px solid #7a4a1c;color:#ffc79b;font-size:13.5px;line-height:1.6">
+    微信里打不开直连下载。点右上角「···」→「在浏览器打开」，回来再点「进库取件」。
+  </div>
+
   <div class="brand">
     <div class="logo">🍕</div>
     <div>
@@ -78,6 +82,16 @@ input[type=password]:focus{border-color:var(--org)}
     <div id="doors"></div>
   </div>
 
+  <div class="card">
+    <h2 style="margin:0 0 8px">点了没反应 / 一直转圈？</h2>
+    <p class="sub" style="margin:0">
+      「公网直连」那道门要求你手机自己拿到 IPv6。<br>
+      · 连着别人的 WiFi（学校、店里、别人家）多半没有 IPv6 → 切成 4G/5G 流量再点一次<br>
+      · 跟发素材的人在同一个路由器下 → 点「同一 WiFi」那道门，最快最稳<br>
+      · 两种都进不去 → 让发素材的人重开一次台，或让他加一条隧道门
+    </p>
+  </div>
+
   <div class="foot">
     口令只是把链接锁住，不是账号。<br>
     下载由手机系统下载器接管，能续传、能自选保存位置。
@@ -94,6 +108,12 @@ const fmt = n => {
   return v.toFixed(i > 1 ? 2 : 0) + ' ' + u[i];
 };
 let BELL = null, SAVED = '';
+
+/* 微信内置浏览器打不开 http://[IPv6]:端口 这种直连地址，先在页面上告诉人怎么办 */
+if (/MicroMessenger/i.test(navigator.userAgent)) {
+  const tip = document.getElementById('wxTip');
+  if (tip) tip.style.display = 'block';
+}
 
 const relTime = ts => {
   if (!ts) return '未知';
@@ -124,7 +144,7 @@ function go(base, keepPass) {
     return;
   }
 
-  const fresh = Date.now() - (BELL.beat || 0) < 5 * 60 * 1000;
+  const fresh = Date.now() - (BELL.beat || 0) < 12 * 60 * 1000;
   const doors = (BELL.doors || []).map(x => typeof x === 'string' ? { base: x, kind: 'door' } : x).filter(d => d.base);
 
   $('#dot').className = 'dot ' + (fresh ? 'ok' : 'warn');
