@@ -43,6 +43,9 @@ input[type=password]:focus{border-color:var(--org)}
 .tag{font-size:10.5px;padding:2px 7px;border-radius:6px;background:#2a3140;color:#a9b6c9}
 .tag.v6{background:#1f3a2c;color:#7ee2a9} .tag.lan{background:#33301f;color:#ffd98a}
 .hide{display:none!important}
+.door .stat{margin-left:auto;font-size:11.5px;color:#6b7386}
+.door .stat.ok{color:#5fd18a}
+.door .stat.bad{color:#c97575}
 .foot{text-align:center;color:#5d6676;font-size:11.5px;margin-top:18px;line-height:1.7}
 </style>
 </head>
@@ -164,14 +167,25 @@ function go(base, keepPass) {
   if (doors.length) {
     $('#doorsCard').classList.remove('hide');
     const box = $('#doors'); box.innerHTML = '';
-    doors.forEach(d => {
-      const kind = d.kind === 'v6' ? '公网直连' : d.kind === 'lan' ? '同一 WiFi' : '隧道';
+    doors.forEach((d, i) => {
+      const kind = d.kind === 'v6' ? '公网直连' : d.kind === 'lan' ? '同一 WiFi' : d.kind === 'ipv4' ? '公网 IPv4' : '隧道';
       const cls = d.kind === 'v6' ? 'v6' : d.kind === 'lan' ? 'lan' : '';
       const row = document.createElement('div');
       row.className = 'door';
-      row.innerHTML = `<span class="ip">${String(d.base).replace(/^https?:\/\//, '')}</span><span class="tag ${cls}">${kind}</span>`;
+      row.innerHTML = `<span class="ip">${String(d.base).replace(/^https?:\/\//, '')}</span><span class="tag ${cls}">${kind}</span><span class="stat">检测中</span>`;
+      const stat = row.querySelector('.stat');
       row.onclick = () => go(d.base);
       box.appendChild(row);
+      const ac = new AbortController();
+      const timer = setTimeout(() => ac.abort(), 5000);
+      fetch(d.base + '/api/ping', { mode: 'cors', cache: 'no-store', signal: ac.signal })
+        .then(r => (r.ok ? '通' : '不通'))
+        .catch(() => '不通')
+        .then(t => {
+          clearTimeout(timer);
+          stat.textContent = t;
+          stat.className = 'stat ' + (t === '通' ? 'ok' : 'bad');
+        });
     });
   }
 
