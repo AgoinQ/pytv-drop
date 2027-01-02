@@ -50,6 +50,12 @@ input[type=password]:focus{border-color:var(--org)}
 .hint b{color:#8a5a2b}
 .hint summary{cursor:pointer;font-weight:600;color:#8a5a2b;outline:none}
 .hint[open] summary{margin-bottom:6px}
+.netbar{margin:0 0 14px;padding:12px 14px;border-radius:12px;font-size:13.5px;line-height:1.7;
+  border:1px solid #7a4a1c;background:#33200e;color:#ffc79b}
+.netbar b{color:#ffd9a8}
+.netbar.ok{border-color:#1f5a38;background:#10241a;color:#9fe0bb}
+.netbar.ok b{color:#c6f2d9}
+.netbar.checking{border-color:#3a3f4d;background:#1a1e26;color:#8b93a3}
 .foot{text-align:center;color:#5d6676;font-size:11.5px;margin-top:18px;line-height:1.7}
 </style>
 </head>
@@ -59,6 +65,8 @@ input[type=password]:focus{border-color:var(--org)}
   <div id="wxTip" style="display:none;margin:0 0 14px;padding:11px 14px;border-radius:12px;background:#3a2410;border:1px solid #7a4a1c;color:#ffc79b;font-size:13.5px;line-height:1.6">
     微信里打不开直连下载。点右上角「···」→「在浏览器打开」，回来再点「进库取件」。
   </div>
+
+  <div id="netTip" class="netbar checking">正在看你这台设备的网络能不能直连…</div>
 
   <div class="brand">
     <div class="logo">🍕</div>
@@ -122,6 +130,46 @@ if (/MicroMessenger/i.test(navigator.userAgent)) {
   if (tip) tip.style.display = 'block';
 }
 
+/* 自检：这台设备的网络有没有 IPv6。直连门只认 IPv6，没有就点不开 —— 先把原因说清楚 */
+function probeV6() {
+  const tries = [
+    ['https://api6.ipify.org/?f=json', 'cors'],
+    ['https://api6.ipify.org/', 'no-cors'],
+    ['https://v6.ident.me/', 'no-cors'],
+    ['https://ipv6.icanhazip.com/', 'no-cors']
+  ];
+  return new Promise(done => {
+    let i = 0, settled = false;
+    const next = () => {
+      if (settled) return;
+      if (i >= tries.length) { settled = true; done(false); return; }
+      const [u, m] = tries[i++];
+      const ac = new AbortController();
+      const timer = setTimeout(() => ac.abort(), 4000);
+      fetch(u, { mode: m, cache: 'no-store', signal: ac.signal })
+        .then(() => { clearTimeout(timer); if (!settled) { settled = true; done(true); } })
+        .catch(() => { clearTimeout(timer); next(); });
+    };
+    next();
+    setTimeout(() => { if (!settled) { settled = true; done(false); } }, 9000);
+  });
+}
+
+probeV6().then(v6 => {
+  const bar = document.getElementById('netTip');
+  if (!bar) return;
+  if (v6) {
+    bar.className = 'netbar ok';
+    bar.innerHTML = '<b>你这台设备能直连（有 IPv6）</b>，点下面的门就行：输一次口令，勾自己要的包。';
+  } else {
+    bar.className = 'netbar';
+    bar.innerHTML = '<b>你这会儿的网络是 IPv4，点不开直连门。</b><br>'
+      + '办法一：关掉 WiFi，改用 <b>4G / 5G 流量</b>把这个网页重新打开一次，就能进。<br>'
+      + '办法二：想在电脑上慢慢下，手机开热点给电脑连，电脑也能进。<br>'
+      + '这项自检偶尔会误判，直接点下面的门试一下也没坏处。';
+  }
+});
+
 const relTime = ts => {
   if (!ts) return '未知';
   const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
@@ -152,7 +200,9 @@ function go(base, keepPass) {
   }
 
   const fresh = Date.now() - (BELL.beat || 0) < 12 * 60 * 1000;
-  const doors = (BELL.doors || []).map(x => typeof x === 'string' ? { base: x, kind: 'door' } : x).filter(d => d.base);
+  const doors = (BELL.doors || []).map(x => typeof x === 'string' ? { base: x, kind: 'door' } : x)
+    .filter(d => d.base)
+    .filter(d => d.kind !== 'ipv4');   // 家里宽带的公网 IPv4 入站没开，这条门点了只会空转，先不给成员看
 
   $('#dot').className = 'dot ' + (fresh ? 'ok' : 'warn');
   $('#stxt').textContent = fresh
